@@ -31,6 +31,8 @@ const ui = {
   driveMessage: $("#driveMessage"),
   chooseFolderButton: $("#chooseFolderButton"),
   uploadButton: $("#uploadButton"),
+  logoutDriveButton: $("#logoutDriveButton"),
+  drivePermissionsLink: $("#drivePermissionsLink"),
   photoName: $("#photoName"),
   captureButton: $("#captureButton"),
   switchCameraButton: $("#switchCameraButton"),
@@ -107,6 +109,10 @@ function defaultPhotoName(date) {
 
 function updateUploadAvailability() {
   ui.uploadButton.disabled = !capturedPhoto || !selectedFolder || !ui.photoName.value.trim();
+}
+
+function updateDriveConnectionUI() {
+  ui.logoutDriveButton.hidden = !accessToken && !selectedFolder;
 }
 
 function updateClock() {
@@ -594,6 +600,7 @@ async function getAccessToken(prompt = "") {
         }
         accessToken = response.access_token;
         tokenExpiresAt = Date.now() + Number(response.expires_in || 3600) * 1000;
+        updateDriveConnectionUI();
         resolve(accessToken);
       },
       error_callback: (error) => reject(new Error(error.message || "Login Google dibatalkan."))
@@ -708,10 +715,53 @@ async function uploadPhoto() {
   }
 }
 
+async function disconnectDrive() {
+  ui.logoutDriveButton.disabled = true;
+  ui.drivePermissionsLink.hidden = true;
+  ui.driveMessage.textContent = "Memutus akses Google Drive...";
+  let revokeError = null;
+
+  try {
+    const token = await getAccessToken();
+    await new Promise((resolve, reject) => {
+      google.accounts.oauth2.revoke(token, (response) => {
+        if (response?.successful || response?.error === "invalid_token") {
+          resolve();
+        } else {
+          reject(new Error(response?.error_description || response?.error || "Google tidak mengonfirmasi pencabutan akses."));
+        }
+      });
+    });
+  } catch (error) {
+    revokeError = error instanceof Error ? error.message : "Pencabutan akses gagal.";
+  } finally {
+    accessToken = null;
+    tokenExpiresAt = 0;
+    selectedFolder = null;
+    ui.driveFolderText.textContent = "Pilih folder untuk menyimpan foto.";
+    ui.logoutDriveButton.hidden = true;
+    ui.logoutDriveButton.disabled = false;
+    updateUploadAvailability();
+    try {
+      localStorage.removeItem("timestamp-drive-folder");
+    } catch {
+      revokeError = revokeError || "Browser tidak dapat menghapus folder tersimpan dari perangkat.";
+    }
+
+    if (revokeError) {
+      ui.driveMessage.textContent = `Folder dilepas dari perangkat, tetapi akses Google mungkin belum dicabut: ${revokeError}`;
+      ui.drivePermissionsLink.hidden = false;
+    } else {
+      ui.driveMessage.textContent = "Akses aplikasi ke Google Drive sudah dicabut. Login lagi untuk menghubungkan kembali.";
+    }
+  }
+}
+
 function restoreFolder() {
   if (selectedFolder?.id && selectedFolder?.name) {
     ui.driveFolderText.textContent = selectedFolder.name;
     ui.driveMessage.textContent = "Folder tersimpan di perangkat ini.";
+    updateDriveConnectionUI();
   } else {
     selectedFolder = null;
   }
@@ -723,6 +773,7 @@ ui.switchCameraButton.addEventListener("click", switchCamera);
 ui.retakeButton.addEventListener("click", retakePhoto);
 ui.chooseFolderButton.addEventListener("click", chooseDriveFolder);
 ui.uploadButton.addEventListener("click", uploadPhoto);
+ui.logoutDriveButton.addEventListener("click", disconnectDrive);
 ui.photoName.addEventListener("input", () => {
   photoNameEdited = true;
   updateUploadAvailability();
