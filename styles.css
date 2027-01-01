@@ -113,6 +113,10 @@ h1 { margin: 0; color: var(--accent); font-size: clamp(20px, 5vw, 25px); font-we
 .file-name-field > span { padding-right: 11px; color: var(--muted); font: 10px var(--mono); }
 .file-name-hint { margin: 5px 1px 8px; color: var(--subtle); font-size: 9px; }
 .drive-card > .button { width: 100%; margin-top: 7px; }
+.drive-card > .button[hidden],.drive-permissions-link[hidden] { display: none; }
+.logout-button { color: #ffb6ae; border-color: #70463f; }
+.logout-button:hover:not(:disabled) { border-color: #ff887b; }
+.drive-permissions-link { display: block; margin-top: 9px; color: var(--muted); font-size: 10px; text-align: center; }
 .drive-card .message { margin-bottom: 0; }
 .footnote { margin: 14px 0 0; color: var(--subtle); font-size: 9px; text-align: center; }
 .toast { position: fixed; z-index: 10; bottom: 20px; left: 50%; max-width: calc(100% - 32px); padding: 10px 14px; border: 1px solid var(--accent); border-radius: 9px; background: #0f2a25; color: white; font-size: 11px; opacity: 0; pointer-events: none; transform: translate(-50%, 10px); transition: .2s; }
