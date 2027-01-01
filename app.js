@@ -1,4 +1,5 @@
 const config = window.APP_CONFIG || {};
+const GPS_MAP_ZOOM = 20;
 const $ = (selector) => document.querySelector(selector);
 
 const ui = {
@@ -180,6 +181,7 @@ function updateMap() {
   if (!currentLocation || !mapInstance || !window.google?.maps) return;
   const point = { lat: currentLocation.latitude, lng: currentLocation.longitude };
   mapInstance.setCenter(point);
+  mapInstance.setZoom(GPS_MAP_ZOOM);
   if (!mapMarker) {
     mapMarker = new google.maps.Marker({ map: mapInstance, position: point, title: "Lokasi saat ini" });
     accuracyCircle = new google.maps.Circle({
@@ -236,7 +238,7 @@ function updateCaptureMap() {
 
   const params = new URLSearchParams({
     center: `${requestLocation.latitude},${requestLocation.longitude}`,
-    zoom: "16",
+    zoom: String(GPS_MAP_ZOOM),
     size: "220x160",
     scale: "2",
     maptype: "roadmap",
@@ -310,7 +312,7 @@ function initializeMap() {
     : { lat: -2.5, lng: 118 };
   mapInstance = new google.maps.Map(ui.map, {
     center,
-    zoom: currentLocation ? 16 : 4,
+    zoom: currentLocation ? GPS_MAP_ZOOM : 4,
     disableDefaultUI: true,
     zoomControl: false,
     clickableIcons: false,
