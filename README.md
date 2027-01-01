@@ -37,7 +37,7 @@ Client ID dan API key browser bukan password. Jangan masukkan kredensial service
 
 ## Nama dan kamar penghuni
 
-Nama dan nomor kamar diisi manual; nomor kamar hanya menerima angka. Keduanya dipakai untuk nama file foto dengan format `<kamar>_<nama>.jpg`. Jika identitas kosong, nama file memakai timestamp. Setelah upload berhasil, kolom nama foto dikosongkan.
+Nama dan nomor kamar diisi manual; nomor kamar hanya menerima angka. Keduanya dipakai untuk nama file foto dengan format `<kamar>_<nama>.jpg`. Jika identitas kosong, nama file memakai timestamp. Setelah upload berhasil, kolom nama, nomor kamar, dan nama foto dikosongkan.
 
 ## Catatan perangkat
 
