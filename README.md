@@ -28,7 +28,7 @@ Buka `http://localhost:3000`.
 Integrasi Google memerlukan project Google Cloud milikmu:
 
 1. Aktifkan **Google Maps JavaScript API**, **Google Picker API**, dan **Google Drive API**.
-2. Buat API key, batasi referrer ke domain lokal dan domain Vercel, serta izinkan Maps JavaScript API dan Google Picker API pada key yang sesuai.
+2. Buat API key, batasi referrer ke domain lokal dan domain situsmu, serta izinkan Maps JavaScript API dan Google Picker API pada key yang sesuai.
 3. Buat OAuth Client ID tipe **Web application**. Tambahkan origin lokal dan domain Vercel di *Authorized JavaScript origins*.
 4. Isi `googleMapsApiKey`, `googlePickerApiKey`, `googleClientId`, dan `googleProjectNumber` di `config.js`. Jika memakai satu API key untuk Maps dan Picker, `googlePickerApiKey` boleh dikosongkan.
 5. Deploy ke Vercel dengan preset `Other`, build command kosong, dan output directory `.`.
