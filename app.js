@@ -364,6 +364,7 @@ async function startCamera() {
     });
     ui.video.srcObject = cameraStream;
     await ui.video.play();
+    setCameraPreviewOrientation();
     ui.placeholder.hidden = true;
     ui.video.hidden = false;
     ui.captureButton.disabled = false;
@@ -388,6 +389,10 @@ async function startCamera() {
   }
 }
 
+function setCameraPreviewOrientation() {
+  ui.video.classList.toggle("front-camera-corrected", cameraFacingMode === "user");
+}
+
 async function switchCamera() {
   if (!cameraStream || ui.switchCameraButton.disabled) return;
 
@@ -407,6 +412,7 @@ async function switchCamera() {
     ui.video.srcObject = cameraStream;
     await ui.video.play();
     cameraFacingMode = nextFacingMode;
+    setCameraPreviewOrientation();
     ui.captureButton.disabled = false;
     ui.cameraMessage.textContent = `Kamera ${cameraFacingMode === "user" ? "depan" : "belakang"} aktif.`;
   } catch (error) {
@@ -419,6 +425,7 @@ async function switchCamera() {
       });
       ui.video.srcObject = cameraStream;
       await ui.video.play();
+      setCameraPreviewOrientation();
       ui.captureButton.disabled = false;
       ui.cameraMessage.textContent = `Kamera ${previousFacingMode === "user" ? "depan" : "belakang"} tetap aktif. Kamera lain tidak tersedia di perangkat ini.`;
     } catch (restoreError) {
@@ -535,8 +542,10 @@ async function capturePhoto() {
   ui.canvas.width = width;
   ui.canvas.height = height;
   const context = ui.canvas.getContext("2d");
-  context.setTransform(1, 0, 0, 1, 0, 0);
+  const isFrontCamera = cameraFacingMode === "user";
+  context.setTransform(isFrontCamera ? -1 : 1, 0, 0, 1, isFrontCamera ? width : 0, 0);
   context.drawImage(ui.video, 0, 0, width, height);
+  context.setTransform(1, 0, 0, 1, 0, 0);
   drawWatermark(context, width, height, now);
   try {
     capturedPhoto = await createPhotoBlob();
