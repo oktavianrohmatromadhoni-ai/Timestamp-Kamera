@@ -35,6 +35,8 @@ const ui = {
   logoutDriveButton: $("#logoutDriveButton"),
   drivePermissionsLink: $("#drivePermissionsLink"),
   photoName: $("#photoName"),
+  residentName: $("#residentName"),
+  residentRoom: $("#residentRoom"),
   captureButton: $("#captureButton"),
   switchCameraButton: $("#switchCameraButton"),
   mirrorCameraButton: $("#mirrorCameraButton"),
@@ -108,6 +110,34 @@ function getOffsetLabel(date) {
 function defaultPhotoName(date) {
   const pad = (value) => String(value).padStart(2, "0");
   return `timestamp-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+}
+
+function getResidentForNaming() {
+  return {
+    name: ui.residentName.value.trim(),
+    room: ui.residentRoom.value.replace(/\D/g, "")
+  };
+}
+
+function buildPhotoName(date) {
+  const resident = getResidentForNaming();
+  const sanitizePart = (value) => value
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  const identity = resident
+    ? [sanitizePart(resident.room), sanitizePart(resident.name)].filter(Boolean)
+    : [];
+  return identity.length
+    ? identity.join("_").slice(0, 100).replace(/_+$/g, "")
+    : defaultPhotoName(date);
+}
+
+function updatePhotoNameSuggestion() {
+  ui.photoName.value = buildPhotoName(new Date());
+  photoNameEdited = false;
+  updateUploadAvailability();
 }
 
 function updateUploadAvailability() {
@@ -575,7 +605,7 @@ async function capturePhoto() {
     ui.switchCameraButton.hidden = true;
     if (ui.mirrorCameraButton) ui.mirrorCameraButton.hidden = true;
     ui.retakeButton.hidden = false;
-    if (!photoNameEdited) ui.photoName.value = defaultPhotoName(now);
+    if (!photoNameEdited) ui.photoName.value = buildPhotoName(now);
     updateUploadAvailability();
     ui.cameraMessage.textContent = "Foto siap. Watermark waktu, kompas, dan GPS sudah tertanam.";
   } catch (error) {
@@ -736,6 +766,8 @@ async function uploadPhoto() {
     if (!response.ok) throw new Error(result.error?.message || `Upload gagal (HTTP ${response.status}).`);
     ui.driveMessage.textContent = `Foto berhasil disimpan di “${selectedFolder.name}”.`;
     showToast("Foto berhasil diupload ke Google Drive");
+    ui.photoName.value = "";
+    photoNameEdited = false;
   } catch (error) {
     ui.driveMessage.textContent = `Upload gagal: ${error.message}`;
   } finally {
@@ -806,6 +838,11 @@ ui.retakeButton.addEventListener("click", retakePhoto);
 ui.chooseFolderButton.addEventListener("click", chooseDriveFolder);
 ui.uploadButton.addEventListener("click", uploadPhoto);
 ui.logoutDriveButton.addEventListener("click", disconnectDrive);
+ui.residentName.addEventListener("input", updatePhotoNameSuggestion);
+ui.residentRoom.addEventListener("input", () => {
+  ui.residentRoom.value = ui.residentRoom.value.replace(/\D/g, "");
+  updatePhotoNameSuggestion();
+});
 ui.photoName.addEventListener("input", () => {
   photoNameEdited = true;
   updateUploadAvailability();
@@ -825,7 +862,7 @@ $("#copyCoordinates").addEventListener("click", async () => {
 
 updateClock();
 setInterval(updateClock, 1000);
-ui.photoName.value = defaultPhotoName(new Date());
+ui.photoName.value = buildPhotoName(new Date());
 restoreFolder();
 startLocation();
 loadMaps().catch((error) => {
