@@ -237,7 +237,7 @@ function updateCaptureMap() {
   const params = new URLSearchParams({
     center: `${requestLocation.latitude},${requestLocation.longitude}`,
     zoom: "16",
-    size: "224x152",
+    size: "220x160",
     scale: "2",
     maptype: "roadmap",
     markers: `color:green|${requestLocation.latitude},${requestLocation.longitude}`,
