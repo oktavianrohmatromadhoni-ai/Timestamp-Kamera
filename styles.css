@@ -42,13 +42,14 @@ h1 { margin: 0; color: var(--accent); font-size: clamp(20px, 5vw, 25px); font-we
 #cameraVideo,#photoPreview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: none; }
 #cameraVideo.front-camera-corrected { transform: scaleX(-1); }
 #cameraVideo[hidden],#photoPreview[hidden] { display: none; }
-.camera-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: radial-gradient(ellipse at center, #102720, #071311 72%); color: var(--muted); }
+.viewfinder.photo-taken .map-frame { display: none; }
+.camera-placeholder { position: absolute; z-index: 1; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: radial-gradient(ellipse at center, #102720, #071311 72%); color: var(--muted); }
 .camera-placeholder[hidden] { display: none; }
 .camera-placeholder svg { width: 35px; margin-bottom: 6px; fill: none; stroke: var(--accent); stroke-width: 1.5; }
 .camera-placeholder strong { color: var(--ink); font-size: 12px; }
 .camera-placeholder span { font-size: 10px; }
-.viewfinder-time { position: absolute; top: 10px; right: 10px; padding: 5px 8px; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; background: rgba(0,0,0,.45); color: white; font: 10px var(--mono); }
-.watermark { position: absolute; right: 0; bottom: 0; left: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding: 30px 11px 9px; background: linear-gradient(transparent, rgba(0,0,0,.8)); color: white; }
+.viewfinder-time { position: absolute; z-index: 3; top: 10px; right: 10px; padding: 5px 8px; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; background: rgba(0,0,0,.45); color: white; font: 10px var(--mono); }
+.watermark { position: absolute; z-index: 3; right: 0; bottom: 0; left: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding: 30px 11px 9px; background: linear-gradient(transparent, rgba(0,0,0,.8)); color: white; }
 .watermark-location,.watermark-time { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .watermark-location { align-items: flex-start; }
 .watermark-time { align-items: flex-end; text-align: right; }
@@ -95,9 +96,9 @@ h1 { margin: 0; color: var(--accent); font-size: clamp(20px, 5vw, 25px); font-we
 .osm-attribution:hover { color: var(--muted); text-decoration: underline; }
 .copy-button { padding: 6px 0 6px 8px; border: 0; background: transparent; color: var(--accent); font-size: 10px; cursor: pointer; }
 .copy-button:disabled { color: var(--subtle); cursor: not-allowed; }
-.map-frame { position: relative; height: 138px; overflow: hidden; margin: 2px 0 10px 44px; border: 1px solid #244139; border-radius: 9px; background: #10231e; }
+.map-frame { position: absolute; z-index: 2; left: 8px; bottom: 82px; width: 112px; height: 76px; overflow: hidden; border: 1px solid #244139; border-radius: 9px; background: #10231e; }
 #googleMap { position: absolute; inset: 0; }
-.map-placeholder { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; padding: 12px; background-color: #10231e; background-image: linear-gradient(30deg, transparent 47%, #284238 48%, #284238 49%, transparent 50%), linear-gradient(120deg, transparent 47%, #233d33 48%, #233d33 49%, transparent 50%), linear-gradient(#1b332a 1px, transparent 1px), linear-gradient(90deg, #1b332a 1px, transparent 1px); background-size: 115px 82px, 142px 90px, 32px 32px, 32px 32px; color: var(--muted); font-size: 10px; text-align: center; }
+.map-placeholder { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; padding: 5px; background-color: #10231e; background-image: linear-gradient(30deg, transparent 47%, #284238 48%, #284238 49%, transparent 50%), linear-gradient(120deg, transparent 47%, #233d33 48%, #233d33 49%, transparent 50%), linear-gradient(#1b332a 1px, transparent 1px), linear-gradient(90deg, #1b332a 1px, transparent 1px); background-size: 115px 82px, 142px 90px, 32px 32px, 32px 32px; color: var(--muted); font-size: 8px; text-align: center; }
 .map-placeholder[hidden] { display: none; }
 
 .drive-card { padding: 15px; }
