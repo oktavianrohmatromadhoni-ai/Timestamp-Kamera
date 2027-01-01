@@ -33,12 +33,14 @@ const ui = {
   uploadButton: $("#uploadButton"),
   photoName: $("#photoName"),
   captureButton: $("#captureButton"),
+  switchCameraButton: $("#switchCameraButton"),
   retakeButton: $("#retakeButton"),
   toast: $("#toast"),
   canvas: $("#captureCanvas")
 };
 
 let cameraStream = null;
+let cameraFacingMode = "environment";
 let capturedPhoto = null;
 let currentLocation = null;
 let currentHeading = null;
@@ -352,7 +354,7 @@ async function startCamera() {
   try {
     cameraStream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: { ideal: "environment" } }
+      video: { facingMode: { ideal: cameraFacingMode } }
     });
     ui.video.srcObject = cameraStream;
     await ui.video.play();
@@ -360,9 +362,10 @@ async function startCamera() {
     ui.video.hidden = false;
     ui.captureButton.disabled = false;
     $("#startCameraButton").hidden = true;
+    ui.switchCameraButton.hidden = false;
     ui.cameraStatus.textContent = "KAMERA AKTIF";
     ui.statusDot.classList.add("active");
-    ui.cameraMessage.textContent = "Pastikan GPS dan kompas terbaca sebelum mengambil foto.";
+    ui.cameraMessage.textContent = `Kamera ${cameraFacingMode === "user" ? "depan" : "belakang"} aktif.`;
     startLocation();
     loadMaps().catch((error) => {
       ui.mapPlaceholder.hidden = false;
@@ -376,6 +379,58 @@ async function startCamera() {
         : `Kamera gagal dibuka: ${error.message || "periksa izin perangkat."}`;
   } finally {
     $("#startCameraButton").disabled = false;
+  }
+}
+
+async function switchCamera() {
+  if (!cameraStream || ui.switchCameraButton.disabled) return;
+
+  const previousFacingMode = cameraFacingMode;
+  const nextFacingMode = previousFacingMode === "environment" ? "user" : "environment";
+  cameraStream.getTracks().forEach((track) => track.stop());
+  cameraStream = null;
+  ui.switchCameraButton.disabled = true;
+  ui.captureButton.disabled = true;
+  ui.cameraMessage.textContent = `Mengaktifkan kamera ${nextFacingMode === "user" ? "depan" : "belakang"}...`;
+
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { exact: nextFacingMode } }
+    });
+    ui.video.srcObject = cameraStream;
+    await ui.video.play();
+    cameraFacingMode = nextFacingMode;
+    ui.captureButton.disabled = false;
+    ui.cameraMessage.textContent = `Kamera ${cameraFacingMode === "user" ? "depan" : "belakang"} aktif.`;
+  } catch (error) {
+    if (cameraStream) cameraStream.getTracks().forEach((track) => track.stop());
+    cameraStream = null;
+    try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: previousFacingMode } }
+      });
+      ui.video.srcObject = cameraStream;
+      await ui.video.play();
+      ui.captureButton.disabled = false;
+      ui.cameraMessage.textContent = `Kamera ${previousFacingMode === "user" ? "depan" : "belakang"} tetap aktif. Kamera lain tidak tersedia di perangkat ini.`;
+    } catch (restoreError) {
+      ui.video.srcObject = null;
+      ui.video.hidden = true;
+      ui.placeholder.hidden = false;
+      ui.captureButton.disabled = true;
+      ui.switchCameraButton.hidden = true;
+      $("#startCameraButton").hidden = false;
+      ui.cameraStatus.textContent = "KAMERA TIDAK AKTIF";
+      ui.statusDot.classList.remove("active");
+      ui.cameraMessage.textContent = `Kamera gagal dipulihkan: ${restoreError.message || "coba aktifkan kembali kamera."}`;
+    }
+    if (cameraStream) {
+      ui.cameraMessage.textContent = `Kamera ${previousFacingMode === "user" ? "depan" : "belakang"} tetap aktif. Tidak bisa beralih: ${error.message || "kamera lain tidak tersedia."}`;
+    }
+  } finally {
+    ui.switchCameraButton.disabled = false;
   }
 }
 
@@ -484,6 +539,7 @@ async function capturePhoto() {
     ui.preview.hidden = false;
     ui.video.hidden = true;
     ui.captureButton.hidden = true;
+    ui.switchCameraButton.hidden = true;
     ui.retakeButton.hidden = false;
     if (!photoNameEdited) ui.photoName.value = defaultPhotoName(now);
     updateUploadAvailability();
@@ -500,6 +556,7 @@ function retakePhoto() {
   ui.viewfinder.classList.remove("photo-taken");
   ui.video.hidden = false;
   ui.captureButton.hidden = false;
+  ui.switchCameraButton.hidden = false;
   ui.retakeButton.hidden = true;
   capturedPhoto = null;
   updateUploadAvailability();
@@ -662,6 +719,7 @@ function restoreFolder() {
 
 $("#startCameraButton").addEventListener("click", startCamera);
 ui.captureButton.addEventListener("click", capturePhoto);
+ui.switchCameraButton.addEventListener("click", switchCamera);
 ui.retakeButton.addEventListener("click", retakePhoto);
 ui.chooseFolderButton.addEventListener("click", chooseDriveFolder);
 ui.uploadButton.addEventListener("click", uploadPhoto);
