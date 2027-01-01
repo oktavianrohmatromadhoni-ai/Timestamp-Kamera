@@ -766,6 +766,8 @@ async function uploadPhoto() {
     if (!response.ok) throw new Error(result.error?.message || `Upload gagal (HTTP ${response.status}).`);
     ui.driveMessage.textContent = `Foto berhasil disimpan di “${selectedFolder.name}”.`;
     showToast("Foto berhasil diupload ke Google Drive");
+    ui.residentName.value = "";
+    ui.residentRoom.value = "";
     ui.photoName.value = "";
     photoNameEdited = false;
   } catch (error) {
