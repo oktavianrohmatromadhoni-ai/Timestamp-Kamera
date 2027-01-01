@@ -15,6 +15,7 @@ const ui = {
   overlayLocation: $("#overlayLocation"),
   overlayCoordinates: $("#overlayCoordinates"),
   viewfinder: $(".viewfinder"),
+  mapFrame: $(".map-frame"),
   headingValue: $("#headingValue"),
   headingDirection: $("#headingDirection"),
   compassDial: $("#compassDial"),
@@ -45,6 +46,10 @@ const ui = {
 let cameraStream = null;
 let cameraFacingMode = "environment";
 let isFrontCameraMirrored = false;
+let captureMapImage = null;
+let captureMapRequestLocation = null;
+let captureMapRequestedAt = 0;
+let captureMapRequestId = 0;
 let capturedPhoto = null;
 let currentLocation = null;
 let currentHeading = null;
@@ -158,6 +163,7 @@ function updateLocation(position) {
   ui.overlayLocation.textContent = locationAddress || "Mencari nama lokasi...";
   if (!locationAddress) ui.locationName.textContent = "Mencari nama lokasi...";
   updateMap();
+  updateCaptureMap();
   requestLocationAddress();
 }
 
@@ -202,6 +208,42 @@ function distanceBetween(first, second) {
     * Math.sin(longitudeDifference / 2) ** 2;
   const clampedValue = Math.min(1, Math.max(0, value));
   return 6371000 * 2 * Math.atan2(Math.sqrt(clampedValue), Math.sqrt(1 - clampedValue));
+}
+
+function updateCaptureMap() {
+  if (!currentLocation || !config.googleMapsApiKey) return;
+
+  const now = Date.now();
+  if (captureMapRequestLocation
+    && now - captureMapRequestedAt < 60000
+    && distanceBetween(captureMapRequestLocation, currentLocation) < 30) {
+    return;
+  }
+
+  const requestLocation = { ...currentLocation };
+  captureMapRequestLocation = requestLocation;
+  captureMapRequestedAt = now;
+  captureMapImage = null;
+  const requestId = ++captureMapRequestId;
+  const image = new Image();
+  image.crossOrigin = "anonymous";
+  image.onload = () => {
+    if (requestId === captureMapRequestId) captureMapImage = image;
+  };
+  image.onerror = () => {
+    if (requestId === captureMapRequestId) captureMapImage = null;
+  };
+
+  const params = new URLSearchParams({
+    center: `${requestLocation.latitude},${requestLocation.longitude}`,
+    zoom: "16",
+    size: "224x152",
+    scale: "2",
+    maptype: "roadmap",
+    markers: `color:green|${requestLocation.latitude},${requestLocation.longitude}`,
+    key: config.googleMapsApiKey
+  });
+  image.src = `https://maps.googleapis.com/maps/api/staticmap?${params}`;
 }
 
 function formatOpenStreetMapAddress(result) {
@@ -270,9 +312,9 @@ function initializeMap() {
     center,
     zoom: currentLocation ? 16 : 4,
     disableDefaultUI: true,
-    zoomControl: true,
+    zoomControl: false,
     clickableIcons: false,
-    gestureHandling: "cooperative",
+    gestureHandling: "none",
     styles: [
       { elementType: "geometry", stylers: [{ color: "#172721" }] },
       { elementType: "labels.text.fill", stylers: [{ color: "#9bb6a8" }] },
@@ -394,6 +436,7 @@ async function startCamera() {
 function setCameraPreviewOrientation() {
   const isFrontCamera = cameraFacingMode === "user";
   ui.video.classList.toggle("front-camera-corrected", isFrontCamera && !isFrontCameraMirrored);
+  if (!ui.mirrorCameraButton) return;
   ui.mirrorCameraButton.hidden = !isFrontCamera;
   ui.mirrorCameraButton.textContent = `Mirror: ${isFrontCameraMirrored ? "Aktif" : "Mati"}`;
   ui.mirrorCameraButton.setAttribute("aria-label", `${isFrontCameraMirrored ? "Matikan" : "Aktifkan"} mirror kamera depan`);
@@ -448,7 +491,7 @@ async function switchCamera() {
       ui.placeholder.hidden = false;
       ui.captureButton.disabled = true;
       ui.switchCameraButton.hidden = true;
-      ui.mirrorCameraButton.hidden = true;
+      if (ui.mirrorCameraButton) ui.mirrorCameraButton.hidden = true;
       $("#startCameraButton").hidden = false;
       ui.cameraStatus.textContent = "KAMERA TIDAK AKTIF";
       ui.statusDot.classList.remove("active");
@@ -546,6 +589,19 @@ function createPhotoBlob() {
   });
 }
 
+function drawViewfinderImage(context, image, element, width, height) {
+  const viewfinderRect = ui.viewfinder.getBoundingClientRect();
+  const elementRect = element.getBoundingClientRect();
+  if (!viewfinderRect.width || !viewfinderRect.height || !elementRect.width || !elementRect.height) return;
+
+  const scale = Math.max(viewfinderRect.width / width, viewfinderRect.height / height);
+  const cropX = (width - viewfinderRect.width / scale) / 2;
+  const cropY = (height - viewfinderRect.height / scale) / 2;
+  const x = cropX + (elementRect.left - viewfinderRect.left) / scale;
+  const y = cropY + (elementRect.top - viewfinderRect.top) / scale;
+  context.drawImage(image, x, y, elementRect.width / scale, elementRect.height / scale);
+}
+
 async function capturePhoto() {
   if (!cameraStream || !ui.video.videoWidth) {
     ui.cameraMessage.textContent = "Tunggu sampai tampilan kamera siap, lalu coba lagi.";
@@ -561,6 +617,10 @@ async function capturePhoto() {
   context.setTransform(shouldUnmirrorPhoto ? -1 : 1, 0, 0, 1, shouldUnmirrorPhoto ? width : 0, 0);
   context.drawImage(ui.video, 0, 0, width, height);
   context.setTransform(1, 0, 0, 1, 0, 0);
+  const hasCaptureMap = Boolean(captureMapImage);
+  if (captureMapImage) {
+    drawViewfinderImage(context, captureMapImage, ui.mapFrame, width, height);
+  }
   drawWatermark(context, width, height, now);
   try {
     capturedPhoto = await createPhotoBlob();
@@ -570,11 +630,13 @@ async function capturePhoto() {
     ui.video.hidden = true;
     ui.captureButton.hidden = true;
     ui.switchCameraButton.hidden = true;
-    ui.mirrorCameraButton.hidden = true;
+    if (ui.mirrorCameraButton) ui.mirrorCameraButton.hidden = true;
     ui.retakeButton.hidden = false;
     if (!photoNameEdited) ui.photoName.value = defaultPhotoName(now);
     updateUploadAvailability();
-    ui.cameraMessage.textContent = "Foto siap. Watermark waktu, kompas, dan GPS sudah tertanam.";
+    ui.cameraMessage.textContent = hasCaptureMap
+      ? "Foto siap. Peta GPS dan watermark sudah tertanam."
+      : "Foto siap. Watermark tertanam; peta GPS belum siap untuk dimasukkan.";
   } catch (error) {
     ui.cameraMessage.textContent = error.message;
   }
@@ -796,7 +858,9 @@ function restoreFolder() {
 $("#startCameraButton").addEventListener("click", startCamera);
 ui.captureButton.addEventListener("click", capturePhoto);
 ui.switchCameraButton.addEventListener("click", switchCamera);
-ui.mirrorCameraButton.addEventListener("click", toggleFrontCameraMirror);
+if (ui.mirrorCameraButton) {
+  ui.mirrorCameraButton.addEventListener("click", toggleFrontCameraMirror);
+}
 ui.retakeButton.addEventListener("click", retakePhoto);
 ui.chooseFolderButton.addEventListener("click", chooseDriveFolder);
 ui.uploadButton.addEventListener("click", uploadPhoto);
