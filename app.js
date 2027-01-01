@@ -36,6 +36,7 @@ const ui = {
   photoName: $("#photoName"),
   captureButton: $("#captureButton"),
   switchCameraButton: $("#switchCameraButton"),
+  mirrorCameraButton: $("#mirrorCameraButton"),
   retakeButton: $("#retakeButton"),
   toast: $("#toast"),
   canvas: $("#captureCanvas")
@@ -43,6 +44,7 @@ const ui = {
 
 let cameraStream = null;
 let cameraFacingMode = "environment";
+let isFrontCameraMirrored = false;
 let capturedPhoto = null;
 let currentLocation = null;
 let currentHeading = null;
@@ -390,7 +392,19 @@ async function startCamera() {
 }
 
 function setCameraPreviewOrientation() {
-  ui.video.classList.toggle("front-camera-corrected", cameraFacingMode === "user");
+  const isFrontCamera = cameraFacingMode === "user";
+  ui.video.classList.toggle("front-camera-corrected", isFrontCamera && !isFrontCameraMirrored);
+  ui.mirrorCameraButton.hidden = !isFrontCamera;
+  ui.mirrorCameraButton.textContent = `Mirror: ${isFrontCameraMirrored ? "Aktif" : "Mati"}`;
+  ui.mirrorCameraButton.setAttribute("aria-label", `${isFrontCameraMirrored ? "Matikan" : "Aktifkan"} mirror kamera depan`);
+  ui.mirrorCameraButton.setAttribute("aria-pressed", String(isFrontCameraMirrored));
+}
+
+function toggleFrontCameraMirror() {
+  if (cameraFacingMode !== "user") return;
+  isFrontCameraMirrored = !isFrontCameraMirrored;
+  setCameraPreviewOrientation();
+  ui.cameraMessage.textContent = `Mirror kamera depan ${isFrontCameraMirrored ? "aktif" : "mati"}.`;
 }
 
 async function switchCamera() {
@@ -434,6 +448,7 @@ async function switchCamera() {
       ui.placeholder.hidden = false;
       ui.captureButton.disabled = true;
       ui.switchCameraButton.hidden = true;
+      ui.mirrorCameraButton.hidden = true;
       $("#startCameraButton").hidden = false;
       ui.cameraStatus.textContent = "KAMERA TIDAK AKTIF";
       ui.statusDot.classList.remove("active");
@@ -542,8 +557,8 @@ async function capturePhoto() {
   ui.canvas.width = width;
   ui.canvas.height = height;
   const context = ui.canvas.getContext("2d");
-  const isFrontCamera = cameraFacingMode === "user";
-  context.setTransform(isFrontCamera ? -1 : 1, 0, 0, 1, isFrontCamera ? width : 0, 0);
+  const shouldUnmirrorPhoto = cameraFacingMode === "user" && !isFrontCameraMirrored;
+  context.setTransform(shouldUnmirrorPhoto ? -1 : 1, 0, 0, 1, shouldUnmirrorPhoto ? width : 0, 0);
   context.drawImage(ui.video, 0, 0, width, height);
   context.setTransform(1, 0, 0, 1, 0, 0);
   drawWatermark(context, width, height, now);
@@ -555,6 +570,7 @@ async function capturePhoto() {
     ui.video.hidden = true;
     ui.captureButton.hidden = true;
     ui.switchCameraButton.hidden = true;
+    ui.mirrorCameraButton.hidden = true;
     ui.retakeButton.hidden = false;
     if (!photoNameEdited) ui.photoName.value = defaultPhotoName(now);
     updateUploadAvailability();
@@ -572,6 +588,7 @@ function retakePhoto() {
   ui.video.hidden = false;
   ui.captureButton.hidden = false;
   ui.switchCameraButton.hidden = false;
+  setCameraPreviewOrientation();
   ui.retakeButton.hidden = true;
   capturedPhoto = null;
   updateUploadAvailability();
@@ -779,6 +796,7 @@ function restoreFolder() {
 $("#startCameraButton").addEventListener("click", startCamera);
 ui.captureButton.addEventListener("click", capturePhoto);
 ui.switchCameraButton.addEventListener("click", switchCamera);
+ui.mirrorCameraButton.addEventListener("click", toggleFrontCameraMirror);
 ui.retakeButton.addEventListener("click", retakePhoto);
 ui.chooseFolderButton.addEventListener("click", chooseDriveFolder);
 ui.uploadButton.addEventListener("click", uploadPhoto);
