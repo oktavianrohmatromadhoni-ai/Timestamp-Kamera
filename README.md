@@ -7,9 +7,11 @@ Aplikasi kamera web tanpa halaman login. Foto diberi watermark yang tertanam pad
 - Koordinat GPS serta perkiraan akurasinya.
 - Nama alamat hasil reverse geocoding OpenStreetMap.
 - Arah kompas perangkat jika sensor tersedia.
+- Kamera depan/belakang bisa diganti dari tombol kamera pada perangkat yang mendukungnya, dan tampilan mirror kamera depan dapat diaktifkan atau dimatikan.
 
 Lokasi dan waktu ditampilkan terpisah pada bagian bawah foto: lokasi di kiri, waktu/tanggal di kanan. Setelah memilih folder, foto dapat diunggah ke Google Drive.
 Nama file foto diisi otomatis dengan timestamp dan bisa diedit sebelum diunggah.
+Tombol **Keluar dari Google Drive** mencabut izin aplikasi dan menghapus folder tersimpan di perangkat; akun Google di browser tetap masuk.
 
 ## Jalankan lokal
 
