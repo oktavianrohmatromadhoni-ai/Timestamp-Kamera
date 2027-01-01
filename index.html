@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#061412" />
+    <meta name="description" content="Ambil foto dengan timestamp real-time, kompas, dan lokasi GPS. Simpan langsung ke Google Drive." />
+    <title>Timestamp Camera</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="top">
+        <div class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1-1.5Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        </div>
+        <h1>Timestamp Camera</h1>
+        <p>Foto dengan waktu, kompas, dan lokasi.</p>
+      </header>
+
+      <section class="card camera-card" aria-label="Kamera">
+        <div class="camera-heading">
+          <strong>KAMERA</strong>
+          <span class="live-status"><i id="statusDot"></i><span id="cameraStatus">BELUM AKTIF</span></span>
+        </div>
+        <div class="viewfinder">
+          <video id="cameraVideo" autoplay playsinline muted hidden></video>
+          <img id="photoPreview" alt="Pratinjau foto bertimestamp" hidden />
+          <div class="camera-placeholder" id="cameraPlaceholder">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1-1.5Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+            <strong>Kamera belum aktif</strong>
+            <span>Tekan tombol untuk mulai</span>
+          </div>
+          <div class="viewfinder-time" id="viewfinderClock">--:--:--</div>
+          <div class="watermark">
+            <div class="watermark-location">
+              <span>LOKASI GPS · © OpenStreetMap contributors</span>
+              <strong id="overlayLocation">Menunggu lokasi</strong>
+              <small id="overlayCoordinates">Koordinat GPS belum tersedia</small>
+              <small id="overlayHeading">Kompas --°</small>
+            </div>
+            <div class="watermark-time">
+              <strong id="overlayTime">--:--:--</strong>
+              <span id="overlayDate">--</span>
+            </div>
+          </div>
+        </div>
+        <div class="camera-actions">
+          <button class="button button-outline" id="startCameraButton" type="button">Aktifkan kamera</button>
+          <button class="button button-primary" id="captureButton" type="button" disabled>Ambil foto</button>
+          <button class="button button-outline" id="retakeButton" type="button" hidden>Foto ulang</button>
+        </div>
+        <p class="message" id="cameraMessage" role="status">Kamera dan lokasi memerlukan izin perangkat.</p>
+      </section>
+
+      <section class="card details-card" aria-label="Data waktu dan lokasi">
+        <div class="detail-row">
+          <div class="detail-symbol">◷</div>
+          <div class="detail-main">
+            <span class="detail-label">WAKTU SAAT INI</span>
+            <strong class="clock" id="liveClock">--:--:--</strong>
+            <span class="detail-sub" id="liveDate">Memuat tanggal...</span>
+          </div>
+          <span class="timezone" id="timezoneText">UTC</span>
+        </div>
+        <div class="divider"></div>
+        <div class="detail-row compass-row">
+          <div class="detail-symbol compass-symbol">⌖</div>
+          <div class="detail-main">
+            <span class="detail-label">ARAH KOMPAS</span>
+            <strong class="compass-reading"><span id="headingValue">---</span><small>°</small> <span class="direction" id="headingDirection">Menunggu sensor</span></strong>
+            <span class="detail-sub" id="compassMessage">Sensor kompas perangkat</span>
+          </div>
+          <div class="compass-dial" id="compassDial" aria-label="Kompas mengarah ke utara">
+            <span>N</span><i></i>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="detail-row location-row">
+          <div class="detail-symbol">⌖</div>
+          <div class="detail-main">
+            <span class="detail-label">LOKASI GPS</span>
+            <strong class="location-name" id="locationName">Menunggu lokasi GPS</strong>
+            <span class="detail-sub coordinates" id="coordinatesText">Koordinat GPS belum tersedia</span>
+            <span class="detail-sub" id="locationMessage">Akurasi GPS akan muncul di sini</span>
+            <a class="osm-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Nama tempat © OpenStreetMap</a>
+          </div>
+          <button class="copy-button" id="copyCoordinates" type="button" disabled>Salin</button>
+        </div>
+        <div class="map-frame">
+          <div class="map-placeholder" id="mapPlaceholder">Peta Google akan muncul setelah konfigurasi API.</div>
+          <div id="googleMap" aria-label="Peta lokasi saat ini"></div>
+        </div>
+      </section>
+
+      <section class="card drive-card" aria-label="Simpan ke Google Drive">
+        <div class="drive-title">
+          <span class="drive-symbol" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="m8.2 3.8 4.1-.1 7 12.1-2.1 3.6H4.4l-2.1-3.6L8.2 3.8Z"/><path d="M2.3 15.8h14.9M8.2 3.8l7 12.1"/></svg>
+          </span>
+          <div><strong>Google Drive</strong><span id="driveFolderText">Pilih folder untuk menyimpan foto.</span></div>
+        </div>
+        <label class="file-name-label" for="photoName">NAMA FOTO</label>
+        <div class="file-name-field">
+          <input id="photoName" type="text" maxlength="100" autocomplete="off" spellcheck="false" />
+          <span>.jpg</span>
+        </div>
+        <p class="file-name-hint">Nama bisa diedit. Ekstensi .jpg ditambahkan otomatis.</p>
+        <button class="button button-outline drive-folder-button" id="chooseFolderButton" type="button">Pilih folder Drive</button>
+        <button class="button button-primary upload-button" id="uploadButton" type="button" disabled>Upload foto</button>
+        <p class="message" id="driveMessage" role="status"></p>
+      </section>
+
+      <p class="footnote">Waktu, arah, dan lokasi akan tertanam langsung pada foto.</p>
+    </main>
+
+    <canvas id="captureCanvas" hidden></canvas>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
