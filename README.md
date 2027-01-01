@@ -35,6 +35,10 @@ Integrasi Google memerlukan project Google Cloud milikmu:
 
 Client ID dan API key browser bukan password. Jangan masukkan kredensial service account atau secret ke kode frontend. Batasi API key menurut domain dan API di Google Cloud Console. API key Picker hanya dipakai membuka Picker; upload Drive tetap menggunakan OAuth Client ID dan token OAuth.
 
+## Nama dan kamar penghuni
+
+Nama dan nomor kamar diisi manual; nomor kamar hanya menerima angka. Keduanya dipakai untuk nama file foto dengan format `<kamar>_<nama>.jpg`. Jika identitas kosong, nama file memakai timestamp. Setelah upload berhasil, kolom nama foto dikosongkan.
+
 ## Catatan perangkat
 
 Kamera, GPS, dan kompas meminta izin dari browser. GPS dan kompas mengikuti sensor perangkat, sehingga akurasinya bergantung pada perangkat, izin, kondisi sinyal, serta kalibrasi. Deploy melalui HTTPS agar fitur browser tersedia.
