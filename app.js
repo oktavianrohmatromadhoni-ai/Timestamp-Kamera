@@ -1,5 +1,5 @@
 const config = window.APP_CONFIG || {};
-const GPS_MAP_ZOOM = 20;
+const GPS_MAP_ZOOM = 18;
 const $ = (selector) => document.querySelector(selector);
 
 const ui = {
