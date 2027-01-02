@@ -353,6 +353,24 @@ function renderResidentChecklist() {
       summary.textContent = `${building} — ${checkedCount}/${buildingResidents.length} dicentang`;
       panel.append(summary);
 
+      const buildingBulkButton = document.createElement("button");
+      buildingBulkButton.type = "button";
+      buildingBulkButton.className = "resident-bulk-button";
+      const buildingAllChecked = buildingResidents.every((resident) =>
+        checkedResidentsByBuilding[building].has(getResidentKey(resident)));
+      buildingBulkButton.textContent = buildingAllChecked
+        ? `Batalkan semua ${building}`
+        : `Pilih semua ${building}`;
+      buildingBulkButton.addEventListener("click", () => {
+        for (const resident of buildingResidents) {
+          if (buildingAllChecked) checkedResidentsByBuilding[building].delete(getResidentKey(resident));
+          else checkedResidentsByBuilding[building].add(getResidentKey(resident));
+        }
+        persistCheckedResidents();
+        renderResidentChecklist();
+      });
+      panel.append(buildingBulkButton);
+
       const floorContainer = document.createElement("div");
       floorContainer.className = "resident-floor-container";
       for (let floor = 2; floor <= 8; floor += 1) {
@@ -369,28 +387,85 @@ function renderResidentChecklist() {
         floorSummary.textContent = `Lantai ${floor} — ${floorCheckedCount}/${floorResidents.length} dicentang`;
         floorPanel.append(floorSummary);
 
-        const list = document.createElement("div");
-        list.className = "resident-checklist-list";
+        const floorBulkButton = document.createElement("button");
+        floorBulkButton.type = "button";
+        floorBulkButton.className = "resident-bulk-button";
+        const floorAllChecked = floorResidents.every((resident) =>
+          checkedResidentsByBuilding[building].has(getResidentKey(resident)));
+        floorBulkButton.textContent = floorAllChecked
+          ? `Batalkan semua lantai ${floor}`
+          : `Pilih semua lantai ${floor}`;
+        floorBulkButton.addEventListener("click", () => {
+          for (const resident of floorResidents) {
+            if (floorAllChecked) checkedResidentsByBuilding[building].delete(getResidentKey(resident));
+            else checkedResidentsByBuilding[building].add(getResidentKey(resident));
+          }
+          persistCheckedResidents();
+          renderResidentChecklist();
+        });
+        floorPanel.append(floorBulkButton);
+
+        const roomContainer = document.createElement("div");
+        roomContainer.className = "resident-room-container";
+        const rooms = new Map();
         for (const resident of floorResidents) {
-          const key = getResidentKey(resident);
-          const label = document.createElement("label");
-          label.className = "resident-checklist-item";
-          const checkbox = document.createElement("input");
-          checkbox.type = "checkbox";
-          checkbox.checked = checkedResidentsByBuilding[building].has(key);
-          checkbox.setAttribute("aria-label", `Sudah foto: ${resident.name}, kamar ${resident.room}`);
-          checkbox.addEventListener("change", () => {
-            if (checkbox.checked) checkedResidentsByBuilding[building].add(key);
-            else checkedResidentsByBuilding[building].delete(key);
+          const roomNumber = resident.room.match(/\d+/g)?.pop() || resident.room;
+          if (!rooms.has(roomNumber)) rooms.set(roomNumber, []);
+          rooms.get(roomNumber).push(resident);
+        }
+
+        for (const [roomNumber, roomResidents] of [...rooms.entries()].sort((first, second) =>
+          Number(first[0]) - Number(second[0]))) {
+          const roomPanel = document.createElement("details");
+          roomPanel.className = "resident-room-checklist";
+          if (query) roomPanel.open = true;
+          const roomSummary = document.createElement("summary");
+          const roomCheckedCount = roomResidents.filter((resident) =>
+            checkedResidentsByBuilding[building].has(getResidentKey(resident))).length;
+          roomSummary.textContent = `Kamar ${roomNumber} — ${roomCheckedCount}/${roomResidents.length}`;
+          roomPanel.append(roomSummary);
+
+          const roomBulkButton = document.createElement("button");
+          roomBulkButton.type = "button";
+          roomBulkButton.className = "resident-bulk-button resident-room-bulk";
+          const roomAllChecked = roomResidents.every((resident) =>
+            checkedResidentsByBuilding[building].has(getResidentKey(resident)));
+          roomBulkButton.textContent = roomAllChecked ? "Batalkan semua" : "Pilih semua";
+          roomBulkButton.addEventListener("click", () => {
+            for (const resident of roomResidents) {
+              if (roomAllChecked) checkedResidentsByBuilding[building].delete(getResidentKey(resident));
+              else checkedResidentsByBuilding[building].add(getResidentKey(resident));
+            }
             persistCheckedResidents();
             renderResidentChecklist();
           });
-          const text = document.createElement("span");
-          text.textContent = `${resident.name} — ${resident.room}`;
-          label.append(checkbox, text);
-          list.append(label);
+          roomPanel.append(roomBulkButton);
+
+          const list = document.createElement("div");
+          list.className = "resident-checklist-list";
+          for (const resident of roomResidents) {
+            const key = getResidentKey(resident);
+            const label = document.createElement("label");
+            label.className = "resident-checklist-item";
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.checked = checkedResidentsByBuilding[building].has(key);
+            checkbox.setAttribute("aria-label", `Sudah foto: ${resident.name}, kamar ${resident.room}`);
+            checkbox.addEventListener("change", () => {
+              if (checkbox.checked) checkedResidentsByBuilding[building].add(key);
+              else checkedResidentsByBuilding[building].delete(key);
+              persistCheckedResidents();
+              renderResidentChecklist();
+            });
+            const text = document.createElement("span");
+            text.textContent = resident.name;
+            label.append(checkbox, text);
+            list.append(label);
+          }
+          roomPanel.append(list);
+          roomContainer.append(roomPanel);
         }
-        floorPanel.append(list);
+        floorPanel.append(roomContainer);
         floorContainer.append(floorPanel);
       }
       panel.append(floorContainer);
@@ -407,12 +482,40 @@ function getResidentBuilding(resident) {
       : "DR";
 }
 
-function markUploadedResident() {
-  const name = ui.residentName.value.trim().toLocaleLowerCase("id-ID");
-  const room = ui.residentRoom.value.trim().toLocaleLowerCase("id-ID");
-  const resident = residentRecords.find((record) =>
-    record.name.toLocaleLowerCase("id-ID") === name
-    && record.room.toLocaleLowerCase("id-ID") === room);
+function normalizeResidentText(value) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/gi, " ")
+    .trim()
+    .toLocaleLowerCase("id-ID");
+}
+
+function markUploadedResident(photoName) {
+  const uploadedName = (photoName || "").replace(/\.jpe?g$/i, "").trim();
+  let fileRoom = "";
+  let fileResidentName = "";
+  const underscoreIndex = uploadedName.indexOf("_");
+  if (underscoreIndex >= 0) {
+    fileRoom = uploadedName.slice(0, underscoreIndex).match(/\d+/g)?.pop() || "";
+    fileResidentName = uploadedName.slice(underscoreIndex + 1).trim();
+  } else {
+    fileResidentName = ui.residentName.value.trim();
+  }
+
+  const normalizedFileName = normalizeResidentText(fileResidentName);
+  const selectedRoom = ui.residentRoom.value.match(/\d+/g)?.pop() || "";
+  const normalizedSelectedName = normalizeResidentText(ui.residentName.value);
+  const roomToMatch = fileRoom || selectedRoom;
+  const nameToMatch = normalizedFileName || normalizedSelectedName;
+  if (!nameToMatch) return;
+
+  const resident = residentRecords.find((record) => {
+    if (normalizeResidentText(record.name) !== nameToMatch) return false;
+    if (!roomToMatch) return true;
+    const recordRoom = record.room.match(/\d+/g)?.pop() || "";
+    return recordRoom === roomToMatch;
+  });
   if (!resident) return;
   const building = getResidentBuilding(resident);
   checkedResidentsByBuilding[building].add(getResidentKey(resident));
@@ -1222,7 +1325,7 @@ async function uploadPhoto() {
     if (!response.ok) throw new Error(result.error?.message || `Upload gagal (HTTP ${response.status}).`);
     ui.driveMessage.textContent = `Foto berhasil disimpan di “${selectedFolder.name}”.`;
     showToast("Foto berhasil diupload ke Google Drive");
-    markUploadedResident();
+    markUploadedResident(name);
     ui.residentName.value = "";
     ui.residentRoom.value = "";
     ui.photoName.value = "";
