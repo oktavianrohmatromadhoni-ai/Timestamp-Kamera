@@ -134,6 +134,9 @@ h1 { margin: 0; color: var(--accent); font-size: clamp(20px, 5vw, 25px); font-we
 .resident-checklist-count { color: var(--muted); font: 9px var(--mono); font-weight: 400; letter-spacing: 0; }
 .resident-checklist-content { padding: 0 10px 10px; }
 .resident-checklist-list { max-height: 210px; margin-top: 6px; overflow-y: auto; border: 1px solid #304c70; border-radius: 8px; background: var(--input); }
+.resident-building-checklist { border: 1px solid #304c70; border-radius: 8px; margin-top: 6px; background: var(--input); }
+.resident-building-checklist summary { padding: 8px 9px; color: var(--accent); font-size: 10px; font-weight: 800; cursor: pointer; }
+.resident-building-checklist[open] summary { border-bottom: 1px solid #304c70; }
 .resident-checklist-item { display: flex; min-height: 36px; align-items: center; gap: 9px; padding: 6px 9px; border-bottom: 1px solid #243b5a; color: var(--ink); font-size: 10px; cursor: pointer; }
 .resident-checklist-item:last-child { border-bottom: 0; }
 .resident-checklist-item input { width: 15px; height: 15px; flex: 0 0 auto; margin: 0; accent-color: var(--accent); }
