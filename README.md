@@ -37,7 +37,7 @@ Client ID dan API key browser bukan password. Jangan masukkan kredensial service
 
 ## Nama dan kamar penghuni
 
-Nama dan nomor kamar diisi manual; nomor kamar hanya menerima angka. Keduanya dipakai untuk nama file foto dengan format `<kamar>_<nama>.jpg`. Jika identitas kosong, nama file memakai timestamp. Setelah upload berhasil, kolom nama, nomor kamar, dan nama foto dikosongkan.
+Nama dan kamar dapat dicari dari spreadsheet dengan mengetik nama atau kode kamar; aplikasi hanya meminta kolom `Nama Mahasiswa` dan `Kamar`. Pilihan mengisi kedua kolom dan membentuk nama file `<kamar>_<nama>.jpg`. Pengguna aplikasi dapat mencari data pada spreadsheet yang dibagikan lewat tautan. Jika spreadsheet gagal dimuat, nama dan kamar tetap bisa diisi manual. Setelah upload berhasil, kolom nama, nomor kamar, dan nama foto dikosongkan.
 
 ## Catatan perangkat
 
