@@ -25,6 +25,8 @@ const ui = {
   locationName: $("#locationName"),
   locationMessage: $("#locationMessage"),
   map: $("#googleMap"),
+  osmMap: $("#osmMap"),
+  mapMessage: $("#mapMessage"),
   mapPlaceholder: $("#mapPlaceholder"),
   cameraStatus: $("#cameraStatus"),
   statusDot: $("#statusDot"),
@@ -59,6 +61,9 @@ let geolocationWatch = null;
 let mapInstance = null;
 let mapMarker = null;
 let accuracyCircle = null;
+let mapFallbackTimer = null;
+let osmMapVisible = false;
+let lastOsmMapCenter = null;
 let lastGeocodeLocation = null;
 let lastGeocodeAt = 0;
 let geocodeInFlight = false;
@@ -133,8 +138,9 @@ function buildPhotoName(date) {
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
+  const roomNumber = resident.room.match(/\d+/g)?.pop() || "";
   const identity = resident
-    ? [sanitizePart(resident.room), sanitizePart(resident.name)].filter(Boolean)
+    ? [sanitizePart(roomNumber), sanitizePart(resident.name)].filter(Boolean)
     : [];
   return identity.length
     ? identity.join("_").slice(0, 100).replace(/_+$/g, "")
@@ -334,6 +340,10 @@ function handleLocationError(error) {
 }
 
 function updateMap() {
+  if (osmMapVisible) {
+    updateOsmFallbackMap();
+    return;
+  }
   if (!currentLocation || !mapInstance || !window.google?.maps) return;
   const point = { lat: currentLocation.latitude, lng: currentLocation.longitude };
   mapInstance.setCenter(point);
@@ -344,10 +354,10 @@ function updateMap() {
       map: mapInstance,
       center: point,
       radius: currentLocation.accuracy,
-      strokeColor: "#2dd4a4",
+      strokeColor: "#56a8ff",
       strokeOpacity: 0.75,
       strokeWeight: 1,
-      fillColor: "#2dd4a4",
+      fillColor: "#56a8ff",
       fillOpacity: 0.12
     });
   } else {
@@ -355,6 +365,32 @@ function updateMap() {
     accuracyCircle.setCenter(point);
     accuracyCircle.setRadius(currentLocation.accuracy);
   }
+}
+
+function updateOsmFallbackMap() {
+  const center = currentLocation || { latitude: -2.5, longitude: 118 };
+  if (lastOsmMapCenter && distanceBetween(lastOsmMapCenter, center) < 50) return;
+  const latitudeSpan = 0.006;
+  const longitudeSpan = latitudeSpan / Math.max(0.1, Math.cos(center.latitude * Math.PI / 180));
+  const params = new URLSearchParams({
+    bbox: `${center.longitude - longitudeSpan},${center.latitude - latitudeSpan},${center.longitude + longitudeSpan},${center.latitude + latitudeSpan}`,
+    layer: "mapnik",
+    marker: `${center.latitude},${center.longitude}`
+  });
+  ui.osmMap.src = `https://www.openstreetmap.org/export/embed.html?${params}`;
+  lastOsmMapCenter = center;
+}
+
+function showOsmMapFallback(message) {
+  if (osmMapVisible) return;
+  osmMapVisible = true;
+  clearTimeout(mapFallbackTimer);
+  ui.map.hidden = true;
+  ui.osmMap.hidden = false;
+  ui.mapPlaceholder.hidden = true;
+  ui.mapMessage.hidden = false;
+  ui.mapMessage.textContent = message;
+  updateOsmFallbackMap();
 }
 
 function distanceBetween(first, second) {
@@ -426,7 +462,7 @@ async function requestLocationAddress() {
 }
 
 function initializeMap() {
-  if (!window.google?.maps) return;
+  if (!window.google?.maps || osmMapVisible) return;
   const center = currentLocation
     ? { lat: currentLocation.latitude, lng: currentLocation.longitude }
     : { lat: -2.5, lng: 118 };
@@ -438,23 +474,38 @@ function initializeMap() {
     clickableIcons: false,
     gestureHandling: "cooperative",
     styles: [
-      { elementType: "geometry", stylers: [{ color: "#172721" }] },
-      { elementType: "labels.text.fill", stylers: [{ color: "#9bb6a8" }] },
-      { elementType: "labels.text.stroke", stylers: [{ color: "#172721" }] },
-      { featureType: "road", elementType: "geometry", stylers: [{ color: "#31483b" }] },
-      { featureType: "water", elementType: "geometry", stylers: [{ color: "#102d30" }] }
+      { elementType: "geometry", stylers: [{ color: "#17263d" }] },
+      { elementType: "labels.text.fill", stylers: [{ color: "#a8c0de" }] },
+      { elementType: "labels.text.stroke", stylers: [{ color: "#17263d" }] },
+      { featureType: "road", elementType: "geometry", stylers: [{ color: "#304b70" }] },
+      { featureType: "water", elementType: "geometry", stylers: [{ color: "#102f55" }] }
     ]
   });
   ui.mapPlaceholder.hidden = true;
+  ui.mapMessage.hidden = true;
   updateMap();
   requestLocationAddress();
+  clearTimeout(mapFallbackTimer);
+  mapFallbackTimer = setTimeout(() => {
+    showOsmMapFallback("Google Maps tidak memuat peta; menampilkan OpenStreetMap.");
+  }, 8000);
+  google.maps.event.addListenerOnce(mapInstance, "tilesloaded", () => {
+    if (ui.map.querySelector(".gm-err-container")) {
+      showOsmMapFallback("Google Maps API atau kuota bermasalah; menampilkan OpenStreetMap.");
+    } else {
+      clearTimeout(mapFallbackTimer);
+    }
+  });
 }
 
 window.initTimestampMap = initializeMap;
+window.gm_authFailure = () => {
+  showOsmMapFallback("Google Maps menolak akses API; menampilkan OpenStreetMap.");
+};
 
 function loadMaps() {
   if (!config.googleMapsApiKey) {
-    ui.mapPlaceholder.textContent = "Tambahkan Google Maps API key di config.js untuk melihat peta.";
+    showOsmMapFallback("Google Maps API key belum diatur; menampilkan OpenStreetMap.");
     return Promise.resolve(false);
   }
   if (window.google?.maps) {
@@ -462,14 +513,31 @@ function loadMaps() {
     return Promise.resolve(true);
   }
   if (!mapsScriptPromise) {
-    mapsScriptPromise = new Promise((resolve, reject) => {
+    mapsScriptPromise = new Promise((resolve) => {
       const script = document.createElement("script");
       script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(config.googleMapsApiKey)}&callback=initTimestampMap&loading=async`;
       script.async = true;
-      script.onerror = () => reject(new Error("Google Maps gagal dimuat. Periksa API key dan pembatasan domain."));
+      mapFallbackTimer = setTimeout(() => {
+        showOsmMapFallback("Google Maps tidak merespons; menampilkan OpenStreetMap.");
+        resolve(false);
+      }, 10000);
+      script.onerror = () => {
+        showOsmMapFallback("Google Maps gagal dimuat; menampilkan OpenStreetMap.");
+        resolve(false);
+      };
       window.initTimestampMap = () => {
-        initializeMap();
-        resolve(true);
+        if (osmMapVisible) {
+          resolve(false);
+          return;
+        }
+        try {
+          initializeMap();
+          resolve(true);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Kesalahan tidak diketahui.";
+          showOsmMapFallback(`Google Maps gagal (${message}); menampilkan OpenStreetMap.`);
+          resolve(false);
+        }
       };
       document.head.appendChild(script);
     });
@@ -541,8 +609,8 @@ async function startCamera() {
     ui.cameraMessage.textContent = `Kamera ${cameraFacingMode === "user" ? "depan" : "belakang"} aktif.`;
     startLocation();
     loadMaps().catch((error) => {
-      ui.mapPlaceholder.hidden = false;
-      ui.mapPlaceholder.textContent = error.message;
+      const message = error instanceof Error ? error.message : "Kesalahan tidak diketahui.";
+      showOsmMapFallback(`Google Maps gagal (${message}); menampilkan OpenStreetMap.`);
     });
   } catch (error) {
     ui.cameraMessage.textContent = error.name === "NotAllowedError"
