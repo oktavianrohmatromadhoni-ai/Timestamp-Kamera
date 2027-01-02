@@ -1,5 +1,6 @@
 const config = window.APP_CONFIG || {};
 const GPS_MAP_ZOOM = 18;
+const RESIDENTS_CSV_URL = "https://docs.google.com/spreadsheets/d/1eM1fqZ2nrTrlTLn5Qu8HHhOl0DV9mX223LjH8psHg3k/gviz/tq?tqx=out:csv&tq=select%20A%2CC";
 const $ = (selector) => document.querySelector(selector);
 
 const ui = {
@@ -35,6 +36,9 @@ const ui = {
   logoutDriveButton: $("#logoutDriveButton"),
   drivePermissionsLink: $("#drivePermissionsLink"),
   photoName: $("#photoName"),
+  residentPicker: $("#residentPicker"),
+  residentSuggestions: $("#residentSuggestions"),
+  residentDataMessage: $("#residentDataMessage"),
   residentName: $("#residentName"),
   residentRoom: $("#residentRoom"),
   captureButton: $("#captureButton"),
@@ -66,6 +70,9 @@ let tokenExpiresAt = 0;
 let selectedFolder = null;
 let toastTimeout;
 let photoNameEdited = false;
+let residentRecords = [];
+let visibleResidentSuggestions = [];
+let residentSearchInput = null;
 
 try {
   selectedFolder = JSON.parse(localStorage.getItem("timestamp-drive-folder") || "null");
@@ -115,7 +122,7 @@ function defaultPhotoName(date) {
 function getResidentForNaming() {
   return {
     name: ui.residentName.value.trim(),
-    room: ui.residentRoom.value.replace(/\D/g, "")
+    room: ui.residentRoom.value.trim()
   };
 }
 
@@ -138,6 +145,131 @@ function updatePhotoNameSuggestion() {
   ui.photoName.value = buildPhotoName(new Date());
   photoNameEdited = false;
   updateUploadAvailability();
+}
+
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let value = "";
+  let insideQuotes = false;
+
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (insideQuotes) {
+      if (character === '"' && text[index + 1] === '"') {
+        value += '"';
+        index += 1;
+      } else if (character === '"') {
+        insideQuotes = false;
+      } else {
+        value += character;
+      }
+    } else if (character === '"' && value === "") {
+      insideQuotes = true;
+    } else if (character === ",") {
+      row.push(value);
+      value = "";
+    } else if (character === "\n") {
+      row.push(value.replace(/\r$/, ""));
+      rows.push(row);
+      row = [];
+      value = "";
+    } else {
+      value += character;
+    }
+  }
+
+  if (value || row.length) {
+    row.push(value.replace(/\r$/, ""));
+    rows.push(row);
+  }
+  return rows;
+}
+
+function hideResidentSuggestions() {
+  ui.residentSuggestions.hidden = true;
+  ui.residentName.setAttribute("aria-expanded", "false");
+  ui.residentRoom.setAttribute("aria-expanded", "false");
+  visibleResidentSuggestions = [];
+}
+
+function showResidentSuggestions(input) {
+  residentSearchInput = input;
+  const query = input.value.trim().toLocaleLowerCase("id-ID");
+  if (!query || !residentRecords.length) {
+    hideResidentSuggestions();
+    if (residentRecords.length) {
+      ui.residentDataMessage.textContent = "Daftar siap. Ketik nama atau kode kamar untuk mencari.";
+    }
+    return;
+  }
+
+  visibleResidentSuggestions = residentRecords
+    .filter((resident) => resident.name.toLocaleLowerCase("id-ID").includes(query)
+      || resident.room.toLocaleLowerCase("id-ID").includes(query))
+    .slice(0, 8);
+  ui.residentSuggestions.replaceChildren();
+
+  for (let index = 0; index < visibleResidentSuggestions.length; index += 1) {
+    const resident = visibleResidentSuggestions[index];
+    const option = document.createElement("button");
+    option.type = "button";
+    option.className = "resident-suggestion";
+    option.setAttribute("role", "option");
+    option.dataset.residentIndex = String(index);
+    option.textContent = `${resident.name} — ${resident.room}`;
+    ui.residentSuggestions.append(option);
+  }
+
+  const hasSuggestions = visibleResidentSuggestions.length > 0;
+  ui.residentSuggestions.hidden = !hasSuggestions;
+  ui.residentName.setAttribute("aria-expanded", String(hasSuggestions));
+  ui.residentRoom.setAttribute("aria-expanded", String(hasSuggestions));
+  ui.residentDataMessage.textContent = hasSuggestions
+    ? "Pilih nama dan kamar dari hasil pencarian."
+    : "Tidak ada kecocokan; nama dan kamar tetap bisa diisi manual.";
+}
+
+function selectResident(index) {
+  const resident = visibleResidentSuggestions[index];
+  if (!resident) return;
+  ui.residentName.value = resident.name;
+  ui.residentRoom.value = resident.room;
+  hideResidentSuggestions();
+  updatePhotoNameSuggestion();
+}
+
+async function loadResidentRecords() {
+  try {
+    const response = await fetch(RESIDENTS_CSV_URL);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const rows = parseCsv(await response.text());
+    const headers = rows.shift()?.map((header) => header.replace(/^\uFEFF/, "").trim().toLocaleLowerCase("id-ID")) || [];
+    const nameIndex = headers.indexOf("nama mahasiswa");
+    const roomIndex = headers.indexOf("kamar");
+    if (nameIndex < 0 || roomIndex < 0) {
+      throw new Error("Kolom Nama Mahasiswa atau Kamar tidak ditemukan.");
+    }
+
+    const uniqueResidents = new Map();
+    for (const row of rows) {
+      const name = row[nameIndex]?.trim() || "";
+      const room = row[roomIndex]?.trim() || "";
+      if (!name || !room) continue;
+      const key = `${name.toLocaleLowerCase("id-ID")}\u0000${room.toLocaleLowerCase("id-ID")}`;
+      if (!uniqueResidents.has(key)) uniqueResidents.set(key, { name, room });
+    }
+    residentRecords = [...uniqueResidents.values()].sort((first, second) =>
+      first.name.localeCompare(second.name, "id") || first.room.localeCompare(second.room, "id"));
+    if (!residentRecords.length) throw new Error("Tidak ada nama dan kamar yang bisa digunakan.");
+    ui.residentDataMessage.textContent = "Daftar siap. Ketik nama atau kode kamar untuk mencari.";
+    if (document.activeElement === ui.residentName || document.activeElement === ui.residentRoom) {
+      showResidentSuggestions(document.activeElement);
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Kesalahan tidak diketahui.";
+    ui.residentDataMessage.textContent = `Daftar spreadsheet gagal dimuat (${message}); nama dan kamar tetap bisa diisi manual.`;
+  }
 }
 
 function updateUploadAvailability() {
@@ -840,10 +972,47 @@ ui.retakeButton.addEventListener("click", retakePhoto);
 ui.chooseFolderButton.addEventListener("click", chooseDriveFolder);
 ui.uploadButton.addEventListener("click", uploadPhoto);
 ui.logoutDriveButton.addEventListener("click", disconnectDrive);
-ui.residentName.addEventListener("input", updatePhotoNameSuggestion);
-ui.residentRoom.addEventListener("input", () => {
-  ui.residentRoom.value = ui.residentRoom.value.replace(/\D/g, "");
+const handleResidentInput = (event) => {
+  showResidentSuggestions(event.currentTarget);
   updatePhotoNameSuggestion();
+};
+ui.residentName.addEventListener("input", handleResidentInput);
+ui.residentRoom.addEventListener("input", handleResidentInput);
+for (const input of [ui.residentName, ui.residentRoom]) {
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      hideResidentSuggestions();
+    } else if (event.key === "ArrowDown" && visibleResidentSuggestions.length) {
+      event.preventDefault();
+      ui.residentSuggestions.querySelector("button")?.focus();
+    }
+  });
+}
+ui.residentSuggestions.addEventListener("click", (event) => {
+  const option = event.target.closest("button[data-resident-index]");
+  if (option) selectResident(Number(option.dataset.residentIndex));
+});
+ui.residentSuggestions.addEventListener("keydown", (event) => {
+  const option = event.target.closest("button[data-resident-index]");
+  if (!option) return;
+  const index = Number(option.dataset.residentIndex);
+  if (event.key === "ArrowDown" && index < visibleResidentSuggestions.length - 1) {
+    event.preventDefault();
+    ui.residentSuggestions.querySelector(`[data-resident-index="${index + 1}"]`)?.focus();
+  } else if (event.key === "ArrowUp") {
+    event.preventDefault();
+    if (index > 0) {
+      ui.residentSuggestions.querySelector(`[data-resident-index="${index - 1}"]`)?.focus();
+    } else {
+      residentSearchInput?.focus();
+    }
+  } else if (event.key === "Escape") {
+    hideResidentSuggestions();
+    residentSearchInput?.focus();
+  }
+});
+document.addEventListener("pointerdown", (event) => {
+  if (!ui.residentPicker.contains(event.target)) hideResidentSuggestions();
 });
 ui.photoName.addEventListener("input", () => {
   photoNameEdited = true;
@@ -865,6 +1034,7 @@ $("#copyCoordinates").addEventListener("click", async () => {
 updateClock();
 setInterval(updateClock, 1000);
 ui.photoName.value = buildPhotoName(new Date());
+loadResidentRecords();
 restoreFolder();
 startLocation();
 loadMaps().catch((error) => {
