@@ -6,6 +6,84 @@ const DR_RESIDENTS_CSV_URLS = [
   "https://docs.google.com/spreadsheets/d/19Lq35a1X5YYL330YrRrLzYYSr3JNKDWwZuknlqCmWQE/gviz/tq?tqx=out:csv&sheet=DR5&tq=select%20A%2CC",
   "https://docs.google.com/spreadsheets/d/19Lq35a1X5YYL330YrRrLzYYSr3JNKDWwZuknlqCmWQE/gviz/tq?tqx=out:csv&sheet=DR8&tq=select%20A%2CC"
 ];
+const DR6_RESIDENT_REVISIONS = [
+  ["Matthew Nicholas Nadapdap", "626"],
+  ["Ignasius Wesly Sumbayak", "628"],
+  ["Darwin Sitompul", "625"],
+  ["Simon Trisasetia Zai", "643"],
+  ["Muhamad Nurriel Alminuri", "638"],
+  ["Johannes Imanuel Simanjuntak", "637"],
+  ["Rastra Juliano Wardhana", "630"],
+  ["Hafizh Wirahadikusumah", "643"],
+  ["BINOTO PARDEDE", "634"],
+  ["Beryl Aryaputra Alfandi", "635"],
+  ["Melza Haidar Rasyiq", "637"],
+  ["Mochammad Iin Rohimat", "626"],
+  ["Zufar Fikhar Mukhtarullah", "631"],
+  ["Raffael Christian Kuncoro", "642"],
+  ["M Naufaldy", "628"],
+  ["Abhinaya Naghamal Ilmany", "635"],
+  ["Anugraha", "629"],
+  ["Nizhi Reawaruw", "641"],
+  ["Raffi Zidan Nabil", "643"],
+  ["Muhammad Dafarrel Raditya Kuncoro", "637"],
+  ["Fathu Hanifi", "627"],
+  ["Rifki Candra Kurniawan", "633"],
+  ["Aditya Valentino Situmorang", "632"],
+  ["Dandi Atha Viedie Saputra", "641"],
+  ["Muhammad Rishad Karim Ramadhan", "636"],
+  ["Azriyad Ramadhansyah Lubis", "635"],
+  ["Muhammad Darda Pardinal", "629"],
+  ["Dika Pratama", "631"],
+  ["Fiqhi Ahmad Maulidani", "638"],
+  ["Rafkan Fataya", "641"],
+  ["Farrel Maulana Afif", "623"],
+  ["Rafif Aulia Rizky", "632"],
+  ["Daffa Fadhila Pratama", "623"],
+  ["Fakhri Rizqullah Riyanta", "625"],
+  ["Dzakwan Al Farizky", "632"],
+  ["Farrel Guruh Hartono Putra", "628"],
+  ["Dylan Aristo Nandana", "623"],
+  ["Marco Fernando Garing", "623"],
+  ["Nathan Saverio Gorat", "629"],
+  ["Revan Johns Sibarani", "631"],
+  ["Fasya Handry Perdana", "637"],
+  ["R. Arfa Mirza Ramadhan", "641"],
+  ["Zaydan Ibrahim Andyas", "636"],
+  ["Rigan Syaban Wijaya", "632"],
+  ["Muhammad Nadhif Rabbani", "634"],
+  ["Rafi Phalasava Handoyo", "640"],
+  ["Adam Naswar Din Haqi", "627"],
+  ["Hizkia Holong Hutahaean", "638"],
+  ["Muhammad Dimyati", "642"],
+  ["Hastung Safir Purwanto", "627"],
+  ["Farhad Dewansyah", "633"],
+  ["Crist Theodora Lumban Goal", "627"],
+  ["Muhammad Naufal", "628"],
+  ["Muhammad Iqbal Anwar", "630"],
+  ["Valerio Marc Noya", "630"],
+  ["Nemesio Bizar Bubun Pegan", "638"],
+  ["Michael Ragil Arya Dewangga", "633"],
+  ["Muhammad aldy", "625"],
+  ["Firman Putra Ramadhan", "634"],
+  ["Rasya Dzaki Sabwa", "631"],
+  ["Ida Bagus Made Aditya Setyawan", "634"],
+  ["Farhan Muhammad Suri", "625"],
+  ["Natraya El Daffa", "642"],
+  ["bakrie Lampag", "640"],
+  ["Arya Sabda Prayoga", "640"],
+  ["Muhamad Syaiful Nugroho", "626"],
+  ["Ahmad Faruq", "643"],
+  ["I MADE BANGKIT SANJAYA", "636"],
+  ["Kaleb Yehuda Suyasa Junior", "635"],
+  ["Muhammad Nathan Ravhael", "642"],
+  ["Muhammad Yudha Nugraha", "626"],
+  ["Prayoga Putra Ramadhan", "629"],
+  ["Ahmad Taufik Sikettang", "630"],
+  ["RIZKY RAFAEL BENITEZE", "640"],
+  ["Muhammad Haikal Al Ghifari", "633"],
+  ["Muhammad Fadzriel Hakim", "636"]
+];
 const LEGACY_RESIDENT_CHECKLIST_KEY = "timestamp-camera-checked-residents-v1";
 const CB_RESIDENT_CHECKLIST_KEY = "timestamp-camera-checked-residents-cb-v1";
 const DR_RESIDENT_CHECKLIST_KEY = "timestamp-camera-checked-residents-dr-v1";
@@ -583,6 +661,7 @@ async function loadResidentRecords() {
       const roomRange = Number(roomNumber);
       if ((roomRange >= 400 && roomRange < 500)
         || (roomRange >= 500 && roomRange < 600)
+        || (roomRange >= 600 && roomRange < 700)
         || (roomRange >= 800 && roomRange < 900)) {
         uniqueResidents.delete(key);
       }
@@ -595,6 +674,19 @@ async function loadResidentRecords() {
         errors.push(error instanceof Error ? error.message : `Data DR ${[4, 5, 8][index]} gagal dimuat.`);
       }
     }
+
+    for (const [name, room] of DR6_RESIDENT_REVISIONS) {
+      const normalizedName = normalizeResidentText(name);
+      for (const [key, resident] of [...uniqueResidents.entries()]) {
+        if (getResidentBuilding(resident) === "DR"
+          && normalizeResidentText(resident.name) === normalizedName) {
+          uniqueResidents.delete(key);
+        }
+      }
+      const key = `${name.toLocaleLowerCase("id-ID")}\u0000${room}`;
+      uniqueResidents.set(key, { name, room });
+    }
+
     if (!uniqueResidents.size) {
       throw new Error(errors.join(" "));
     }
