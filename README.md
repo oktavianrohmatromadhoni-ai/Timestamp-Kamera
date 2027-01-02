@@ -11,7 +11,7 @@ Aplikasi kamera web tanpa halaman login. Foto diberi watermark yang tertanam pad
 
 Lokasi dan waktu ditampilkan terpisah pada bagian bawah foto: lokasi di kiri, waktu/tanggal di kanan. Setelah memilih folder, foto dapat diunggah ke Google Drive.
 Nama file foto diisi otomatis dengan timestamp dan bisa diedit sebelum diunggah.
-Tombol **Keluar dari Google Drive** mencabut izin aplikasi dan menghapus folder tersimpan di perangkat; akun Google di browser tetap masuk.
+Tombol **Keluar dari Google Drive** mencabut izin aplikasi dan menghapus folder tersimpan di perangkat; data checklist privat di Drive tetap ada untuk digunakan kembali setelah login. Akun Google di browser tetap masuk.
 
 ## Jalankan lokal
 
@@ -29,7 +29,7 @@ Integrasi Google memerlukan project Google Cloud milikmu:
 
 1. Aktifkan **Google Maps JavaScript API**, **Google Picker API**, dan **Google Drive API**.
 2. Buat API key, batasi referrer ke domain lokal dan domain situsmu, serta izinkan Maps JavaScript API dan Google Picker API pada key yang sesuai.
-3. Buat OAuth Client ID tipe **Web application**. Tambahkan origin lokal dan domain Vercel di *Authorized JavaScript origins*.
+3. Buat OAuth Client ID tipe **Web application**. Tambahkan origin lokal dan domain Vercel di *Authorized JavaScript origins*. OAuth meminta scope `drive.file` untuk upload foto.
 4. Isi `googleMapsApiKey`, `googlePickerApiKey`, `googleClientId`, dan `googleProjectNumber` di `config.js`. Jika memakai satu API key untuk Maps dan Picker, `googlePickerApiKey` boleh dikosongkan.
 5. Deploy ke Vercel dengan preset `Other`, build command kosong, dan output directory `.`.
 
@@ -39,7 +39,7 @@ Client ID dan API key browser bukan password. Jangan masukkan kredensial service
 
 ## Nama dan kamar penghuni
 
-Nama dan kamar dapat dicari dari spreadsheet dengan mengetik nama atau kode kamar; aplikasi hanya meminta kolom `Nama Mahasiswa` dan `Kamar`. Nama file memakai angka kamar saja, sehingga `CB-201` menjadi `201_<nama>.jpg` tanpa prefiks gedung seperti `CB-` atau `DR-`; spasi pada nama tetap dipertahankan, misalnya `201_Nama Panjang.jpg`. Checklist lipat di bawah kolom nama menampilkan daftar penghuni, dapat dicentang manual, dan otomatis mencentang nama yang cocok setelah upload Drive berhasil. Status checklist tersimpan lokal di browser/perangkat ini, tidak tersinkron antarperangkat. Pengguna aplikasi dapat mencari data pada spreadsheet yang dibagikan lewat tautan. Jika spreadsheet gagal dimuat, nama dan kamar tetap bisa diisi manual. Setelah upload berhasil, kolom nama, nomor kamar, dan nama foto dikosongkan.
+Nama dan kamar dapat dicari dari spreadsheet dengan mengetik nama atau kode kamar; aplikasi hanya meminta kolom `Nama Mahasiswa` dan `Kamar`. Nama file memakai angka kamar saja, sehingga `CB-201` menjadi `201_<nama>.jpg` tanpa prefiks gedung seperti `CB-` atau `DR-`; spasi pada nama tetap dipertahankan, misalnya `201_Nama Panjang.jpg`. Checklist lipat di bawah kolom nama terbagi menjadi dua daftar, yaitu **CB** dan **DR**. Checklist dapat dicentang manual dan otomatis mencentang nama yang cocok setelah upload Drive berhasil. Status tersimpan lokal di browser/perangkat dan tidak memerlukan login Google khusus checklist. Pengguna aplikasi dapat mencari data pada spreadsheet yang dibagikan lewat tautan. Jika spreadsheet gagal dimuat, nama dan kamar tetap bisa diisi manual. Setelah upload berhasil, kolom nama, nomor kamar, dan nama foto dikosongkan.
 
 ## Catatan perangkat
 
