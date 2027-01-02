@@ -33,11 +33,13 @@ Integrasi Google memerlukan project Google Cloud milikmu:
 4. Isi `googleMapsApiKey`, `googlePickerApiKey`, `googleClientId`, dan `googleProjectNumber` di `config.js`. Jika memakai satu API key untuk Maps dan Picker, `googlePickerApiKey` boleh dikosongkan.
 5. Deploy ke Vercel dengan preset `Other`, build command kosong, dan output directory `.`.
 
+Jika Google Maps tidak tersedia karena API key, kuota, atau jaringan, aplikasi menampilkan peta OpenStreetMap sebagai fallback dengan lokasi GPS saat ini.
+
 Client ID dan API key browser bukan password. Jangan masukkan kredensial service account atau secret ke kode frontend. Batasi API key menurut domain dan API di Google Cloud Console. API key Picker hanya dipakai membuka Picker; upload Drive tetap menggunakan OAuth Client ID dan token OAuth.
 
 ## Nama dan kamar penghuni
 
-Nama dan kamar dapat dicari dari spreadsheet dengan mengetik nama atau kode kamar; aplikasi hanya meminta kolom `Nama Mahasiswa` dan `Kamar`. Pilihan mengisi kedua kolom dan membentuk nama file `<kamar>_<nama>.jpg`. Pengguna aplikasi dapat mencari data pada spreadsheet yang dibagikan lewat tautan. Jika spreadsheet gagal dimuat, nama dan kamar tetap bisa diisi manual. Setelah upload berhasil, kolom nama, nomor kamar, dan nama foto dikosongkan.
+Nama dan kamar dapat dicari dari spreadsheet dengan mengetik nama atau kode kamar; aplikasi hanya meminta kolom `Nama Mahasiswa` dan `Kamar`. Nama file memakai angka kamar saja, sehingga `CB-201` menjadi `201_<nama>.jpg` tanpa prefiks gedung seperti `CB-` atau `DR-`. Pengguna aplikasi dapat mencari data pada spreadsheet yang dibagikan lewat tautan. Jika spreadsheet gagal dimuat, nama dan kamar tetap bisa diisi manual. Setelah upload berhasil, kolom nama, nomor kamar, dan nama foto dikosongkan.
 
 ## Catatan perangkat
 
