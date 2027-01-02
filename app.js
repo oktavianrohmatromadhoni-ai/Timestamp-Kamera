@@ -87,6 +87,7 @@ const DR6_RESIDENT_REVISIONS = [
 const LEGACY_RESIDENT_CHECKLIST_KEY = "timestamp-camera-checked-residents-v1";
 const CB_RESIDENT_CHECKLIST_KEY = "timestamp-camera-checked-residents-cb-v1";
 const DR_RESIDENT_CHECKLIST_KEY = "timestamp-camera-checked-residents-dr-v1";
+const CHECKLIST_DRIVE_FILE_NAME = "timestamp-camera-checklist.json";
 const $ = (selector) => document.querySelector(selector);
 
 const ui = {
@@ -133,6 +134,10 @@ const ui = {
   residentChecklist: $("#residentChecklist"),
   residentChecklistCount: $("#residentChecklistCount"),
   residentChecklistStatus: $("#residentChecklistStatus"),
+  syncChecklistButton: $("#syncChecklistButton"),
+  exportChecklistButton: $("#exportChecklistButton"),
+  importChecklistButton: $("#importChecklistButton"),
+  importChecklistFile: $("#importChecklistFile"),
   captureButton: $("#captureButton"),
   switchCameraButton: $("#switchCameraButton"),
   mirrorCameraButton: $("#mirrorCameraButton"),
@@ -174,6 +179,9 @@ let checkedResidentsByBuilding = {
   DR: new Set()
 };
 let residentChecklistStorageError = "";
+let checklistAccountReady = false;
+let checklistFileId = null;
+let checklistSaveQueue = Promise.resolve();
 
 try {
   selectedFolder = JSON.parse(localStorage.getItem("timestamp-drive-folder") || "null");
@@ -402,6 +410,183 @@ function persistCheckedResidents() {
     residentChecklistStorageError = `Checklist tidak dapat disimpan di perangkat (${message}).`;
   }
   updateResidentChecklistStatus();
+  if (checklistAccountReady && accessToken) {
+    const snapshot = getChecklistSnapshot();
+    checklistSaveQueue = checklistSaveQueue
+      .catch(() => {})
+      .then(() => saveChecklistToDrive(snapshot));
+  }
+}
+
+function getChecklistSnapshot() {
+  return {
+    CB: [...checkedResidentsByBuilding.CB],
+    DR: [...checkedResidentsByBuilding.DR],
+    updatedAt: new Date().toISOString()
+  };
+}
+
+async function getChecklistDriveError(response) {
+  const text = await response.text();
+  try {
+    const payload = JSON.parse(text);
+    return payload.error?.message || `HTTP ${response.status}`;
+  } catch {
+    return text || `HTTP ${response.status}`;
+  }
+}
+
+async function loadChecklistFromDrive(token) {
+  const params = new URLSearchParams({
+    spaces: "appDataFolder",
+    q: `name='${CHECKLIST_DRIVE_FILE_NAME}' and trashed=false`,
+    fields: "files(id,name)"
+  });
+  const listResponse = await fetch(`https://www.googleapis.com/drive/v3/files?${params}`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  if (!listResponse.ok) throw new Error(await getChecklistDriveError(listResponse));
+  const files = await listResponse.json();
+  const file = files.files?.[0];
+  if (!file) return null;
+
+  const contentResponse = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  if (!contentResponse.ok) throw new Error(await getChecklistDriveError(contentResponse));
+  let content;
+  try {
+    content = JSON.parse(await contentResponse.text());
+  } catch {
+    throw new Error("Data checklist Google Drive tidak valid.");
+  }
+  if (!Array.isArray(content.CB) || !Array.isArray(content.DR)
+    || content.CB.some((key) => typeof key !== "string")
+    || content.DR.some((key) => typeof key !== "string")) {
+    throw new Error("Format checklist Google Drive tidak valid.");
+  }
+  return { id: file.id, CB: content.CB, DR: content.DR };
+}
+
+async function saveChecklistToDrive(snapshot) {
+  if (!accessToken) throw new Error("Akun Google belum terhubung.");
+  const content = JSON.stringify(snapshot);
+  let response;
+  if (checklistFileId) {
+    response = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(checklistFileId)}?uploadType=media`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json"
+      },
+      body: content
+    });
+  } else {
+    const boundary = `timestamp_checklist_${Date.now()}`;
+    const metadata = {
+      name: CHECKLIST_DRIVE_FILE_NAME,
+      mimeType: "application/json",
+      parents: ["appDataFolder"]
+    };
+    response = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": `multipart/related; boundary=${boundary}`
+      },
+      body: new Blob([
+        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,
+        JSON.stringify(metadata),
+        `\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n`,
+        content,
+        `\r\n--${boundary}--`
+      ])
+    });
+  }
+  if (!response.ok) throw new Error(await getChecklistDriveError(response));
+  if (!checklistFileId) {
+    const file = await response.json();
+    if (!file.id) throw new Error("Google Drive tidak mengembalikan ID checklist.");
+    checklistFileId = file.id;
+  }
+}
+
+async function syncChecklistAccount() {
+  if (!config.googleClientId) {
+    residentChecklistStorageError = "OAuth Client ID belum diatur untuk sinkron Google.";
+    updateResidentChecklistStatus();
+    return;
+  }
+  ui.syncChecklistButton.disabled = true;
+  residentChecklistStorageError = "Memeriksa checklist Google Drive...";
+  updateResidentChecklistStatus();
+  try {
+    const token = await getAccessToken("select_account");
+    const remote = await loadChecklistFromDrive(token);
+    checklistFileId = remote?.id || null;
+    if (remote) {
+      checkedResidentsByBuilding.CB = new Set(remote.CB);
+      checkedResidentsByBuilding.DR = new Set(remote.DR);
+    } else {
+      await saveChecklistToDrive(getChecklistSnapshot());
+    }
+    checklistAccountReady = true;
+    persistCheckedResidents();
+    residentChecklistStorageError = "Checklist tersinkron dengan akun Google.";
+  } catch (error) {
+    checklistAccountReady = false;
+    const message = error instanceof Error ? error.message : "Kesalahan tidak diketahui.";
+    residentChecklistStorageError = `Sinkron Google gagal: ${message}`;
+  } finally {
+    ui.syncChecklistButton.disabled = false;
+    ui.syncChecklistButton.textContent = checklistAccountReady
+      ? "Sinkron ulang"
+      : "Sinkron Google";
+    persistCheckedResidents();
+  }
+}
+
+function exportChecklist() {
+  const blob = new Blob([JSON.stringify(getChecklistSnapshot(), null, 2)], {
+    type: "application/json"
+  });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `timestamp-camera-checklist-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  residentChecklistStorageError = "Cadangan checklist berhasil diekspor.";
+  updateResidentChecklistStatus();
+}
+
+function importChecklistFile() {
+  ui.importChecklistFile.click();
+}
+
+async function applyImportedChecklist(file) {
+  if (!file) return;
+  try {
+    const content = JSON.parse(await file.text());
+    if (!Array.isArray(content.CB) || !Array.isArray(content.DR)
+      || content.CB.some((key) => typeof key !== "string")
+      || content.DR.some((key) => typeof key !== "string")) {
+      throw new Error("Format cadangan checklist tidak valid.");
+    }
+    checkedResidentsByBuilding.CB = new Set(content.CB);
+    checkedResidentsByBuilding.DR = new Set(content.DR);
+    persistCheckedResidents();
+    if (checklistAccountReady) await saveChecklistToDrive(getChecklistSnapshot());
+    residentChecklistStorageError = "Cadangan checklist berhasil dipulihkan.";
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Kesalahan tidak diketahui.";
+    residentChecklistStorageError = `Impor checklist gagal: ${message}`;
+  } finally {
+    ui.importChecklistFile.value = "";
+    renderResidentChecklist();
+  }
 }
 
 function renderResidentChecklist() {
@@ -1299,7 +1484,7 @@ async function getAccessToken(prompt = "") {
   return new Promise((resolve, reject) => {
     const tokenClient = google.accounts.oauth2.initTokenClient({
       client_id: config.googleClientId,
-      scope: "https://www.googleapis.com/auth/drive.file",
+      scope: "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.appdata",
       callback: (response) => {
         if (response.error) {
           reject(new Error(response.error_description || response.error));
@@ -1496,6 +1681,11 @@ ui.retakeButton.addEventListener("click", retakePhoto);
 ui.chooseFolderButton.addEventListener("click", chooseDriveFolder);
 ui.uploadButton.addEventListener("click", uploadPhoto);
 ui.logoutDriveButton.addEventListener("click", disconnectDrive);
+ui.syncChecklistButton.addEventListener("click", syncChecklistAccount);
+ui.exportChecklistButton.addEventListener("click", exportChecklist);
+ui.importChecklistButton.addEventListener("click", importChecklistFile);
+ui.importChecklistFile.addEventListener("change", (event) =>
+  applyImportedChecklist(event.target.files?.[0]));
 const handleResidentInput = (event) => {
   showResidentSuggestions(event.currentTarget);
   updatePhotoNameSuggestion();
