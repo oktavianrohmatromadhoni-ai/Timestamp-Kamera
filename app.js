@@ -1,6 +1,11 @@
 const config = window.APP_CONFIG || {};
 const GPS_MAP_ZOOM = 18;
-const RESIDENTS_CSV_URL = "https://docs.google.com/spreadsheets/d/1eM1fqZ2nrTrlTLn5Qu8HHhOl0DV9mX223LjH8psHg3k/gviz/tq?tqx=out:csv&tq=select%20A%2CC";
+const CB_RESIDENTS_CSV_URL = "https://docs.google.com/spreadsheets/d/1eM1fqZ2nrTrlTLn5Qu8HHhOl0DV9mX223LjH8psHg3k/gviz/tq?tqx=out:csv&tq=select%20A%2CC";
+const DR_RESIDENTS_CSV_URLS = [
+  "https://docs.google.com/spreadsheets/d/19Lq35a1X5YYL330YrRrLzYYSr3JNKDWwZuknlqCmWQE/gviz/tq?tqx=out:csv&sheet=DR4&tq=select%20A%2CC",
+  "https://docs.google.com/spreadsheets/d/19Lq35a1X5YYL330YrRrLzYYSr3JNKDWwZuknlqCmWQE/gviz/tq?tqx=out:csv&sheet=DR5&tq=select%20A%2CC",
+  "https://docs.google.com/spreadsheets/d/19Lq35a1X5YYL330YrRrLzYYSr3JNKDWwZuknlqCmWQE/gviz/tq?tqx=out:csv&sheet=DR8&tq=select%20A%2CC"
+];
 const LEGACY_RESIDENT_CHECKLIST_KEY = "timestamp-camera-checked-residents-v1";
 const CB_RESIDENT_CHECKLIST_KEY = "timestamp-camera-checked-residents-cb-v1";
 const DR_RESIDENT_CHECKLIST_KEY = "timestamp-camera-checked-residents-dr-v1";
@@ -287,6 +292,13 @@ function getResidentKey(resident) {
   return `${resident.name.trim().toLocaleLowerCase("id-ID")}\u0000${resident.room.trim().toLocaleLowerCase("id-ID")}`;
 }
 
+function getResidentFloor(resident) {
+  const roomNumber = resident.room.match(/\d+/g)?.join("");
+  if (!roomNumber) return null;
+  const floor = Number(roomNumber.charAt(0));
+  return floor >= 2 && floor <= 8 ? floor : null;
+}
+
 function updateResidentChecklistStatus() {
   const counts = ["CB", "DR"].map((building) => {
     const residents = residentRecords.filter((resident) => getResidentBuilding(resident) === building);
@@ -334,34 +346,54 @@ function renderResidentChecklist() {
       if (!buildingResidents.length) continue;
       const panel = document.createElement("details");
       panel.className = "resident-building-checklist";
+      if (query) panel.open = true;
       const summary = document.createElement("summary");
       const checkedCount = buildingResidents.filter((resident) =>
         checkedResidentsByBuilding[building].has(getResidentKey(resident))).length;
       summary.textContent = `${building} — ${checkedCount}/${buildingResidents.length} dicentang`;
       panel.append(summary);
 
-      const list = document.createElement("div");
-      list.className = "resident-checklist-list";
-      for (const resident of buildingResidents) {
-        const key = getResidentKey(resident);
-        const label = document.createElement("label");
-        label.className = "resident-checklist-item";
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.checked = checkedResidentsByBuilding[building].has(key);
-        checkbox.setAttribute("aria-label", `Sudah foto: ${resident.name}, kamar ${resident.room}`);
-        checkbox.addEventListener("change", () => {
-          if (checkbox.checked) checkedResidentsByBuilding[building].add(key);
-          else checkedResidentsByBuilding[building].delete(key);
-          persistCheckedResidents();
-          renderResidentChecklist();
-        });
-        const text = document.createElement("span");
-        text.textContent = `${resident.name} — ${resident.room}`;
-        label.append(checkbox, text);
-        list.append(label);
+      const floorContainer = document.createElement("div");
+      floorContainer.className = "resident-floor-container";
+      for (let floor = 2; floor <= 8; floor += 1) {
+        const floorResidents = buildingResidents.filter((resident) =>
+          getResidentFloor(resident) === floor);
+        if (!floorResidents.length) continue;
+
+        const floorPanel = document.createElement("details");
+        floorPanel.className = "resident-floor-checklist";
+        if (query) floorPanel.open = true;
+        const floorSummary = document.createElement("summary");
+        const floorCheckedCount = floorResidents.filter((resident) =>
+          checkedResidentsByBuilding[building].has(getResidentKey(resident))).length;
+        floorSummary.textContent = `Lantai ${floor} — ${floorCheckedCount}/${floorResidents.length} dicentang`;
+        floorPanel.append(floorSummary);
+
+        const list = document.createElement("div");
+        list.className = "resident-checklist-list";
+        for (const resident of floorResidents) {
+          const key = getResidentKey(resident);
+          const label = document.createElement("label");
+          label.className = "resident-checklist-item";
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = checkedResidentsByBuilding[building].has(key);
+          checkbox.setAttribute("aria-label", `Sudah foto: ${resident.name}, kamar ${resident.room}`);
+          checkbox.addEventListener("change", () => {
+            if (checkbox.checked) checkedResidentsByBuilding[building].add(key);
+            else checkedResidentsByBuilding[building].delete(key);
+            persistCheckedResidents();
+            renderResidentChecklist();
+          });
+          const text = document.createElement("span");
+          text.textContent = `${resident.name} — ${resident.room}`;
+          label.append(checkbox, text);
+          list.append(label);
+        }
+        floorPanel.append(list);
+        floorContainer.append(floorPanel);
       }
-      panel.append(list);
+      panel.append(floorContainer);
       ui.residentChecklist.append(panel);
     }
   }
@@ -390,30 +422,87 @@ function markUploadedResident() {
 
 async function loadResidentRecords() {
   try {
-    const response = await fetch(RESIDENTS_CSV_URL);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const rows = parseCsv(await response.text());
-    const headers = rows.shift()?.map((header) => header.replace(/^\uFEFF/, "").trim().toLocaleLowerCase("id-ID")) || [];
-    const nameIndex = headers.indexOf("nama mahasiswa");
-    const roomIndex = headers.indexOf("kamar");
-    if (nameIndex < 0 || roomIndex < 0) {
-      throw new Error("Kolom Nama Mahasiswa atau Kamar tidak ditemukan.");
+    const uniqueResidents = new Map();
+    const loadSource = async (url, sourceName, allowedBuilding) => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`${sourceName}: HTTP ${response.status}`);
+      const rows = parseCsv(await response.text());
+      const headers = rows.shift()?.map((header) =>
+        header.replace(/^\uFEFF/, "").trim().toLocaleLowerCase("id-ID")) || [];
+      const nameIndex = headers.findIndex((header) =>
+        header === "nama mahasiswa" || headers.indexOf(header) === 0);
+      const roomIndex = headers.findIndex((header) => header === "kamar");
+      if (nameIndex < 0 || roomIndex < 0) {
+        throw new Error(`${sourceName}: kolom nama atau kamar tidak ditemukan.`);
+      }
+
+      let previousRoom = "";
+      for (const row of rows) {
+        const name = row[nameIndex]?.trim() || "";
+        const roomValue = row[roomIndex]?.trim() || "";
+        if (roomValue) previousRoom = roomValue;
+        const room = previousRoom;
+        if (!name || !room) continue;
+        if (allowedBuilding === "CB" && !/^CB(?:-|[\s\d])/i.test(room)) continue;
+        if (allowedBuilding === "ALL" && /^DR(?:-|[\s\d])/i.test(room) === false &&
+          /^CB(?:-|[\s\d])/i.test(room) === false) {
+          const numericRoom = room.match(/\d+/g)?.pop();
+          if (!numericRoom) continue;
+        }
+        if (allowedBuilding === "DR") {
+          const numericRoom = room.match(/\d+/g)?.pop();
+          if (!numericRoom) continue;
+          previousRoom = numericRoom;
+        }
+        const residentRoom = allowedBuilding === "DR"
+          ? previousRoom
+          : room;
+        if (allowedBuilding === "CB" && /^DR(?:-|[\s\d])/i.test(residentRoom)) continue;
+        const normalizedRoom = /^\d+$/.test(residentRoom)
+          ? residentRoom
+          : residentRoom;
+        const key = `${name.toLocaleLowerCase("id-ID")}\u0000${normalizedRoom.toLocaleLowerCase("id-ID")}`;
+        if (!uniqueResidents.has(key)) uniqueResidents.set(key, { name, room: normalizedRoom });
+      }
+    };
+
+    const errors = [];
+    try {
+      await loadSource(CB_RESIDENTS_CSV_URL, "Data lama CB dan DR", "ALL");
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : "Data lama gagal dimuat.");
     }
 
-    const uniqueResidents = new Map();
-    for (const row of rows) {
-      const name = row[nameIndex]?.trim() || "";
-      const room = row[roomIndex]?.trim() || "";
-      if (!name || !room) continue;
-      const key = `${name.toLocaleLowerCase("id-ID")}\u0000${room.toLocaleLowerCase("id-ID")}`;
-      if (!uniqueResidents.has(key)) uniqueResidents.set(key, { name, room });
+    for (const [key, resident] of [...uniqueResidents.entries()]) {
+      if (getResidentBuilding(resident) !== "DR") continue;
+      const roomNumber = resident.room.match(/\d+/g)?.pop();
+      if (!roomNumber) continue;
+      const roomRange = Number(roomNumber);
+      if ((roomRange >= 400 && roomRange < 500)
+        || (roomRange >= 500 && roomRange < 600)
+        || (roomRange >= 800 && roomRange < 900)) {
+        uniqueResidents.delete(key);
+      }
+    }
+
+    for (let index = 0; index < DR_RESIDENTS_CSV_URLS.length; index += 1) {
+      try {
+        await loadSource(DR_RESIDENTS_CSV_URLS[index], `Data DR ${[4, 5, 8][index]}`, "DR");
+      } catch (error) {
+        errors.push(error instanceof Error ? error.message : `Data DR ${[4, 5, 8][index]} gagal dimuat.`);
+      }
+    }
+    if (!uniqueResidents.size) {
+      throw new Error(errors.join(" "));
     }
     residentRecords = [...uniqueResidents.values()].sort((first, second) =>
       first.name.localeCompare(second.name, "id") || first.room.localeCompare(second.room, "id"));
     if (!residentRecords.length) throw new Error("Tidak ada nama dan kamar yang bisa digunakan.");
     for (const resident of residentRecords) {
       const key = getResidentKey(resident);
-      if (legacyCheckedResidents.has(key)) {
+      const legacyNameKeys = [...legacyCheckedResidents].filter((legacyKey) =>
+        legacyKey.split("\u0000")[0] === resident.name.trim().toLocaleLowerCase("id-ID"));
+      if (legacyCheckedResidents.has(key) || legacyNameKeys.length) {
         checkedResidentsByBuilding[getResidentBuilding(resident)].add(key);
       }
     }
@@ -427,7 +516,9 @@ async function loadResidentRecords() {
       }
     }
     renderResidentChecklist();
-    ui.residentDataMessage.textContent = "Daftar siap. Ketik nama atau kode kamar untuk mencari.";
+    ui.residentDataMessage.textContent = errors.length
+      ? `Sebagian daftar siap. ${errors.join(" ")}`
+      : "Daftar siap. Ketik nama atau kode kamar untuk mencari.";
     if (document.activeElement === ui.residentName || document.activeElement === ui.residentRoom) {
       showResidentSuggestions(document.activeElement);
     }
