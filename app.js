@@ -46,6 +46,7 @@ const ui = {
   residentRoom: $("#residentRoom"),
   residentChecklistSearch: $("#residentChecklistSearch"),
   residentChecklist: $("#residentChecklist"),
+  residentChecklistCount: $("#residentChecklistCount"),
   residentChecklistStatus: $("#residentChecklistStatus"),
   captureButton: $("#captureButton"),
   switchCameraButton: $("#switchCameraButton"),
@@ -268,8 +269,11 @@ function getResidentKey(resident) {
 
 function updateResidentChecklistStatus() {
   const checkedCount = residentRecords.filter((resident) => checkedResidents.has(getResidentKey(resident))).length;
-  const status = `${checkedCount} dari ${residentRecords.length} nama sudah dicentang. Centang manual atau otomatis setelah upload berhasil.`;
-  ui.residentChecklistStatus.textContent = [status, residentChecklistStorageError].filter(Boolean).join(" ");
+  ui.residentChecklistCount.textContent = `${checkedCount}/${residentRecords.length} dicentang`;
+  ui.residentChecklistStatus.textContent = [
+    "Centang manual atau otomatis setelah upload berhasil.",
+    residentChecklistStorageError
+  ].filter(Boolean).join(" ");
 }
 
 function persistCheckedResidents() {
@@ -366,6 +370,7 @@ async function loadResidentRecords() {
     const message = error instanceof Error ? error.message : "Kesalahan tidak diketahui.";
     ui.residentDataMessage.textContent = `Daftar spreadsheet gagal dimuat (${message}); nama dan kamar tetap bisa diisi manual.`;
     ui.residentChecklist.replaceChildren();
+    ui.residentChecklistCount.textContent = "Daftar tidak tersedia";
     ui.residentChecklistStatus.textContent = `Checklist tidak tersedia karena daftar gagal dimuat. ${residentChecklistStorageError}`;
   }
 }
