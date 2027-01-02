@@ -132,6 +132,12 @@
             <span class="resident-checklist-count" id="residentChecklistCount" aria-live="polite">Memuat daftar...</span>
           </summary>
           <div class="resident-checklist-content">
+            <div class="resident-checklist-actions">
+              <button class="button button-outline" id="syncChecklistButton" type="button">Sinkron Google</button>
+              <button class="button button-outline" id="exportChecklistButton" type="button">Ekspor</button>
+              <button class="button button-outline" id="importChecklistButton" type="button">Impor</button>
+              <input id="importChecklistFile" type="file" accept=".json,application/json" hidden />
+            </div>
             <div class="file-name-field">
               <input id="residentChecklistSearch" type="search" autocomplete="off" aria-label="Cari nama atau kamar untuk checklist" placeholder="Cari nama atau kamar" />
             </div>
