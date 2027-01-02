@@ -95,7 +95,9 @@
         <div class="map-frame">
           <div class="map-placeholder" id="mapPlaceholder">Peta Google akan muncul setelah konfigurasi API.</div>
           <div id="googleMap" aria-label="Peta lokasi saat ini"></div>
+          <iframe id="osmMap" title="Peta lokasi OpenStreetMap" loading="lazy" referrerpolicy="no-referrer" hidden></iframe>
         </div>
+        <p class="map-message" id="mapMessage" role="status" hidden></p>
       </section>
 
       <section class="card drive-card" aria-label="Simpan ke Google Drive">
@@ -129,7 +131,7 @@
           <input id="photoName" type="text" maxlength="100" autocomplete="off" spellcheck="false" />
           <span>.jpg</span>
         </div>
-        <p class="file-name-hint">Format otomatis: kamar_nama.jpg. Setelah upload berhasil, kolom nama dan kamar dikosongkan.</p>
+        <p class="file-name-hint">Nama file hanya memakai angka kamar (contoh CB-201 menjadi 201). Setelah upload berhasil, kolom nama dan kamar dikosongkan.</p>
         <button class="button button-outline drive-folder-button" id="chooseFolderButton" type="button">Pilih folder Drive</button>
         <button class="button button-primary upload-button" id="uploadButton" type="button" disabled>Upload foto</button>
         <button class="button button-outline logout-button" id="logoutDriveButton" type="button" hidden>Keluar dari Google Drive</button>
