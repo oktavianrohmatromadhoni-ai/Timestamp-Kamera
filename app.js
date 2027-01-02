@@ -135,7 +135,7 @@ function buildPhotoName(date) {
   const resident = getResidentForNaming();
   const sanitizePart = (value) => value
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-")
-    .replace(/\s+/g, "-")
+    .replace(/\s+/g, " ")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
   const roomNumber = resident.room.match(/\d+/g)?.pop() || "";
