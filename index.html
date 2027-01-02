@@ -126,6 +126,14 @@
           <div class="resident-suggestions" id="residentSuggestions" role="listbox" aria-label="Saran nama dan kamar" hidden></div>
           <p class="resident-data-message" id="residentDataMessage" role="status">Memuat daftar penghuni...</p>
         </div>
+        <div class="resident-checklist">
+          <label class="file-name-label" for="residentChecklistSearch">CHECKLIST FOTO</label>
+          <div class="file-name-field">
+            <input id="residentChecklistSearch" type="search" autocomplete="off" aria-label="Cari nama atau kamar untuk checklist" placeholder="Cari nama atau kamar" />
+          </div>
+          <div class="resident-checklist-list" id="residentChecklist" role="group" aria-label="Status foto penghuni"></div>
+          <p class="resident-checklist-status" id="residentChecklistStatus" role="status">Checklist akan dimuat bersama daftar nama.</p>
+        </div>
         <label class="file-name-label" for="photoName">NAMA FOTO</label>
         <div class="file-name-field">
           <input id="photoName" type="text" maxlength="100" autocomplete="off" spellcheck="false" />
