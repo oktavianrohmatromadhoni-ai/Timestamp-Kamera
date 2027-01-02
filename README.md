@@ -39,7 +39,7 @@ Client ID dan API key browser bukan password. Jangan masukkan kredensial service
 
 ## Nama dan kamar penghuni
 
-Nama dan kamar dapat dicari dari spreadsheet dengan mengetik nama atau kode kamar; aplikasi hanya meminta kolom `Nama Mahasiswa` dan `Kamar`. Nama file memakai angka kamar saja, sehingga `CB-201` menjadi `201_<nama>.jpg` tanpa prefiks gedung seperti `CB-` atau `DR-`; spasi pada nama tetap dipertahankan, misalnya `201_Nama Panjang.jpg`. Checklist di bawah kolom nama menampilkan daftar penghuni, dapat dicentang manual, dan otomatis mencentang nama yang cocok setelah upload Drive berhasil. Status checklist tersimpan lokal di browser/perangkat ini, tidak tersinkron antarperangkat. Pengguna aplikasi dapat mencari data pada spreadsheet yang dibagikan lewat tautan. Jika spreadsheet gagal dimuat, nama dan kamar tetap bisa diisi manual. Setelah upload berhasil, kolom nama, nomor kamar, dan nama foto dikosongkan.
+Nama dan kamar dapat dicari dari spreadsheet dengan mengetik nama atau kode kamar; aplikasi hanya meminta kolom `Nama Mahasiswa` dan `Kamar`. Nama file memakai angka kamar saja, sehingga `CB-201` menjadi `201_<nama>.jpg` tanpa prefiks gedung seperti `CB-` atau `DR-`; spasi pada nama tetap dipertahankan, misalnya `201_Nama Panjang.jpg`. Checklist lipat di bawah kolom nama menampilkan daftar penghuni, dapat dicentang manual, dan otomatis mencentang nama yang cocok setelah upload Drive berhasil. Status checklist tersimpan lokal di browser/perangkat ini, tidak tersinkron antarperangkat. Pengguna aplikasi dapat mencari data pada spreadsheet yang dibagikan lewat tautan. Jika spreadsheet gagal dimuat, nama dan kamar tetap bisa diisi manual. Setelah upload berhasil, kolom nama, nomor kamar, dan nama foto dikosongkan.
 
 ## Catatan perangkat
 
