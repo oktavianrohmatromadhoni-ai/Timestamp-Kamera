@@ -1,7 +1,9 @@
 const config = window.APP_CONFIG || {};
 const GPS_MAP_ZOOM = 18;
 const RESIDENTS_CSV_URL = "https://docs.google.com/spreadsheets/d/1eM1fqZ2nrTrlTLn5Qu8HHhOl0DV9mX223LjH8psHg3k/gviz/tq?tqx=out:csv&tq=select%20A%2CC";
-const RESIDENT_CHECKLIST_KEY = "timestamp-camera-checked-residents-v1";
+const LEGACY_RESIDENT_CHECKLIST_KEY = "timestamp-camera-checked-residents-v1";
+const CB_RESIDENT_CHECKLIST_KEY = "timestamp-camera-checked-residents-cb-v1";
+const DR_RESIDENT_CHECKLIST_KEY = "timestamp-camera-checked-residents-dr-v1";
 const $ = (selector) => document.querySelector(selector);
 
 const ui = {
@@ -83,7 +85,11 @@ let photoNameEdited = false;
 let residentRecords = [];
 let visibleResidentSuggestions = [];
 let residentSearchInput = null;
-let checkedResidents = new Set();
+let legacyCheckedResidents = new Set();
+let checkedResidentsByBuilding = {
+  CB: new Set(),
+  DR: new Set()
+};
 let residentChecklistStorageError = "";
 
 try {
@@ -93,11 +99,25 @@ try {
 }
 
 try {
-  const savedResidents = JSON.parse(localStorage.getItem(RESIDENT_CHECKLIST_KEY) || "[]");
-  if (!Array.isArray(savedResidents) || savedResidents.some((key) => typeof key !== "string")) {
-    throw new Error("Format penyimpanan checklist tidak valid.");
+  const savedBuildingResidents = {
+    CB: JSON.parse(localStorage.getItem(CB_RESIDENT_CHECKLIST_KEY) || "[]"),
+    DR: JSON.parse(localStorage.getItem(DR_RESIDENT_CHECKLIST_KEY) || "[]")
+  };
+  for (const building of ["CB", "DR"]) {
+    if (!Array.isArray(savedBuildingResidents[building]) ||
+      savedBuildingResidents[building].some((key) => typeof key !== "string")) {
+      throw new Error(`Format penyimpanan checklist ${building} tidak valid.`);
+    }
+    checkedResidentsByBuilding[building] = new Set(savedBuildingResidents[building]);
   }
-  checkedResidents = new Set(savedResidents);
+
+  const savedLegacyResidents = JSON.parse(localStorage.getItem(LEGACY_RESIDENT_CHECKLIST_KEY) || "[]");
+  if (Array.isArray(savedLegacyResidents) &&
+    savedLegacyResidents.every((key) => typeof key === "string")) {
+    legacyCheckedResidents = new Set(savedLegacyResidents);
+  } else {
+    throw new Error("Format penyimpanan checklist lama tidak valid.");
+  }
 } catch (error) {
   const message = error instanceof Error ? error.message : "Kesalahan tidak diketahui.";
   residentChecklistStorageError = `Status checklist sebelumnya tidak dapat dibaca (${message}).`;
@@ -268,21 +288,28 @@ function getResidentKey(resident) {
 }
 
 function updateResidentChecklistStatus() {
-  const checkedCount = residentRecords.filter((resident) => checkedResidents.has(getResidentKey(resident))).length;
-  ui.residentChecklistCount.textContent = `${checkedCount}/${residentRecords.length} dicentang`;
+  const counts = ["CB", "DR"].map((building) => {
+    const residents = residentRecords.filter((resident) => getResidentBuilding(resident) === building);
+    const checkedCount = residents.filter((resident) =>
+      checkedResidentsByBuilding[building].has(getResidentKey(resident))).length;
+    return `${building} ${checkedCount}/${residents.length}`;
+  });
+  ui.residentChecklistCount.textContent = `${counts.join(" · ")} dicentang`;
   ui.residentChecklistStatus.textContent = [
-    "Centang manual atau otomatis setelah upload berhasil.",
+    "Checklist disimpan otomatis di perangkat ini.",
     residentChecklistStorageError
   ].filter(Boolean).join(" ");
 }
 
 function persistCheckedResidents() {
   try {
-    localStorage.setItem(RESIDENT_CHECKLIST_KEY, JSON.stringify([...checkedResidents]));
-    residentChecklistStorageError = "";
+    localStorage.setItem(CB_RESIDENT_CHECKLIST_KEY,
+      JSON.stringify([...checkedResidentsByBuilding.CB]));
+    localStorage.setItem(DR_RESIDENT_CHECKLIST_KEY,
+      JSON.stringify([...checkedResidentsByBuilding.DR]));
   } catch (error) {
     const message = error instanceof Error ? error.message : "Kesalahan tidak diketahui.";
-    residentChecklistStorageError = `Status checklist tidak dapat disimpan di browser ini (${message}).`;
+    residentChecklistStorageError = `Checklist tidak dapat disimpan di perangkat (${message}).`;
   }
   updateResidentChecklistStatus();
 }
@@ -301,29 +328,51 @@ function renderResidentChecklist() {
     emptyMessage.textContent = "Tidak ada nama atau kamar yang cocok.";
     ui.residentChecklist.append(emptyMessage);
   } else {
-    const options = document.createDocumentFragment();
-    for (const resident of residents) {
-      const key = getResidentKey(resident);
-      const label = document.createElement("label");
-      label.className = "resident-checklist-item";
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = checkedResidents.has(key);
-      checkbox.setAttribute("aria-label", `Sudah foto: ${resident.name}, kamar ${resident.room}`);
-      checkbox.addEventListener("change", () => {
-        if (checkbox.checked) checkedResidents.add(key);
-        else checkedResidents.delete(key);
-        persistCheckedResidents();
-      });
-      const text = document.createElement("span");
-      text.textContent = `${resident.name} — ${resident.room}`;
-      label.append(checkbox, text);
-      options.append(label);
+    for (const building of ["CB", "DR"]) {
+      const buildingResidents = residents.filter((resident) =>
+        getResidentBuilding(resident) === building);
+      if (!buildingResidents.length) continue;
+      const panel = document.createElement("details");
+      panel.className = "resident-building-checklist";
+      const summary = document.createElement("summary");
+      const checkedCount = buildingResidents.filter((resident) =>
+        checkedResidentsByBuilding[building].has(getResidentKey(resident))).length;
+      summary.textContent = `${building} — ${checkedCount}/${buildingResidents.length} dicentang`;
+      panel.append(summary);
+
+      const list = document.createElement("div");
+      list.className = "resident-checklist-list";
+      for (const resident of buildingResidents) {
+        const key = getResidentKey(resident);
+        const label = document.createElement("label");
+        label.className = "resident-checklist-item";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = checkedResidentsByBuilding[building].has(key);
+        checkbox.setAttribute("aria-label", `Sudah foto: ${resident.name}, kamar ${resident.room}`);
+        checkbox.addEventListener("change", () => {
+          if (checkbox.checked) checkedResidentsByBuilding[building].add(key);
+          else checkedResidentsByBuilding[building].delete(key);
+          persistCheckedResidents();
+          renderResidentChecklist();
+        });
+        const text = document.createElement("span");
+        text.textContent = `${resident.name} — ${resident.room}`;
+        label.append(checkbox, text);
+        list.append(label);
+      }
+      panel.append(list);
+      ui.residentChecklist.append(panel);
     }
-    ui.residentChecklist.append(options);
   }
 
   updateResidentChecklistStatus();
+}
+
+function getResidentBuilding(resident) {
+  return /^CB(?:-|[\s\d])/i.test(resident.room.trim()) ? "CB"
+    : /^DR(?:-|[\s\d])/i.test(resident.room.trim()) ? "DR"
+      : "DR";
 }
 
 function markUploadedResident() {
@@ -333,7 +382,8 @@ function markUploadedResident() {
     record.name.toLocaleLowerCase("id-ID") === name
     && record.room.toLocaleLowerCase("id-ID") === room);
   if (!resident) return;
-  checkedResidents.add(getResidentKey(resident));
+  const building = getResidentBuilding(resident);
+  checkedResidentsByBuilding[building].add(getResidentKey(resident));
   persistCheckedResidents();
   renderResidentChecklist();
 }
@@ -361,6 +411,21 @@ async function loadResidentRecords() {
     residentRecords = [...uniqueResidents.values()].sort((first, second) =>
       first.name.localeCompare(second.name, "id") || first.room.localeCompare(second.room, "id"));
     if (!residentRecords.length) throw new Error("Tidak ada nama dan kamar yang bisa digunakan.");
+    for (const resident of residentRecords) {
+      const key = getResidentKey(resident);
+      if (legacyCheckedResidents.has(key)) {
+        checkedResidentsByBuilding[getResidentBuilding(resident)].add(key);
+      }
+    }
+    if (legacyCheckedResidents.size) {
+      persistCheckedResidents();
+      legacyCheckedResidents.clear();
+      try {
+        localStorage.removeItem(LEGACY_RESIDENT_CHECKLIST_KEY);
+      } catch {
+        residentChecklistStorageError = "Checklist lama tidak dapat dibersihkan dari perangkat.";
+      }
+    }
     renderResidentChecklist();
     ui.residentDataMessage.textContent = "Daftar siap. Ketik nama atau kode kamar untuk mencari.";
     if (document.activeElement === ui.residentName || document.activeElement === ui.residentRoom) {
@@ -941,7 +1006,7 @@ function loadScript(src) {
 }
 
 async function getAccessToken(prompt = "") {
-  if (accessToken && Date.now() < tokenExpiresAt - 60000) return accessToken;
+  if (!prompt && accessToken && Date.now() < tokenExpiresAt - 60000) return accessToken;
   if (!window.google?.accounts?.oauth2) {
     await loadScript("https://accounts.google.com/gsi/client");
   }
@@ -986,6 +1051,7 @@ async function chooseDriveFolder() {
   }
   ui.driveMessage.textContent = "Menghubungkan akun Google...";
   ui.chooseFolderButton.disabled = true;
+  ui.uploadButton.disabled = true;
   try {
     const token = await getAccessToken();
     await loadPicker();
@@ -1021,6 +1087,7 @@ async function chooseDriveFolder() {
     ui.driveMessage.textContent = `Google Drive tidak dapat dibuka: ${error.message}`;
   } finally {
     ui.chooseFolderButton.disabled = false;
+    updateUploadAvailability();
   }
 }
 
@@ -1035,6 +1102,7 @@ async function uploadPhoto() {
   }
   ui.uploadButton.disabled = true;
   ui.photoName.disabled = true;
+  ui.chooseFolderButton.disabled = true;
   ui.driveMessage.textContent = "Mengunggah foto ke Google Drive...";
   try {
     const token = await getAccessToken();
@@ -1072,6 +1140,7 @@ async function uploadPhoto() {
     ui.driveMessage.textContent = `Upload gagal: ${error.message}`;
   } finally {
     ui.photoName.disabled = false;
+    ui.chooseFolderButton.disabled = false;
     updateUploadAvailability();
   }
 }
@@ -1079,6 +1148,8 @@ async function uploadPhoto() {
 async function disconnectDrive() {
   ui.logoutDriveButton.disabled = true;
   ui.drivePermissionsLink.hidden = true;
+  ui.chooseFolderButton.disabled = true;
+  ui.uploadButton.disabled = true;
   ui.driveMessage.textContent = "Memutus akses Google Drive...";
   let revokeError = null;
 
@@ -1102,6 +1173,7 @@ async function disconnectDrive() {
     ui.driveFolderText.textContent = "Pilih folder untuk menyimpan foto.";
     ui.logoutDriveButton.hidden = true;
     ui.logoutDriveButton.disabled = false;
+    ui.chooseFolderButton.disabled = false;
     updateUploadAvailability();
     try {
       localStorage.removeItem("timestamp-drive-folder");
