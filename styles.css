@@ -142,6 +142,14 @@ h1 { margin: 0; color: var(--accent); font-size: clamp(20px, 5vw, 25px); font-we
 .resident-floor-checklist:first-child { margin-top: 0; }
 .resident-floor-checklist summary { padding: 7px 8px; color: var(--ink); font-size: 9px; font-weight: 700; cursor: pointer; }
 .resident-floor-checklist[open] summary { border-bottom: 1px solid #243b5a; }
+.resident-floor-container,.resident-room-container { padding: 6px; }
+.resident-room-checklist { border: 1px solid #304c70; border-radius: 7px; margin-top: 5px; background: #10203a; }
+.resident-room-checklist:first-child { margin-top: 0; }
+.resident-room-checklist summary { padding: 7px 8px; color: var(--accent); font-size: 9px; font-weight: 700; cursor: pointer; }
+.resident-room-checklist[open] summary { border-bottom: 1px solid #304c70; }
+.resident-bulk-button { display: block; width: calc(100% - 12px); margin: 6px; padding: 7px 8px; border: 1px solid #3a6494; border-radius: 7px; background: #17365c; color: var(--accent); font-size: 9px; font-weight: 800; cursor: pointer; }
+.resident-bulk-button:hover { border-color: var(--accent); background: #1b416d; }
+.resident-room-bulk { width: calc(100% - 12px); }
 .resident-checklist-item { display: flex; min-height: 36px; align-items: center; gap: 9px; padding: 6px 9px; border-bottom: 1px solid #243b5a; color: var(--ink); font-size: 10px; cursor: pointer; }
 .resident-checklist-item:last-child { border-bottom: 0; }
 .resident-checklist-item input { width: 15px; height: 15px; flex: 0 0 auto; margin: 0; accent-color: var(--accent); }
