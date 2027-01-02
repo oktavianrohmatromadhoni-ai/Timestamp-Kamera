@@ -1,184 +1,169 @@
-:root {
-  color-scheme: dark;
-  --bg: #071426;
-  --card: #0d1d35;
-  --input: #08172b;
-  --line: #1d3557;
-  --ink: #eef5ff;
-  --muted: #9db5d4;
-  --subtle: #6e84a4;
-  --accent: #56a8ff;
-  --accent-dark: #2f80dc;
-  --mono: "DM Mono", monospace;
-}
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#061412" />
+    <meta name="description" content="Ambil foto dengan timestamp real-time, kompas, dan lokasi GPS. Simpan langsung ke Google Drive." />
+    <title>Timestamp Camera</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="top">
+        <div class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1-1.5Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        </div>
+        <h1>Timestamp Camera</h1>
+        <p>Foto dengan waktu, kompas, dan lokasi.</p>
+      </header>
 
-* { box-sizing: border-box; }
+      <section class="card camera-card" aria-label="Kamera">
+        <div class="camera-heading">
+          <strong>KAMERA</strong>
+          <span class="live-status"><i id="statusDot"></i><span id="cameraStatus">BELUM AKTIF</span></span>
+        </div>
+        <div class="viewfinder">
+          <video id="cameraVideo" autoplay playsinline muted hidden></video>
+          <img id="photoPreview" alt="Pratinjau foto bertimestamp" hidden />
+          <div class="camera-placeholder" id="cameraPlaceholder">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1-1.5Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+            <strong>Kamera belum aktif</strong>
+            <span>Tekan tombol untuk mulai</span>
+          </div>
+          <div class="viewfinder-time" id="viewfinderClock">--:--:--</div>
+          <div class="watermark">
+            <div class="watermark-location">
+              <span>LOKASI GPS · © OpenStreetMap contributors</span>
+              <strong id="overlayLocation">Menunggu lokasi</strong>
+              <small id="overlayCoordinates">Koordinat GPS belum tersedia</small>
+              <small id="overlayHeading">Kompas --°</small>
+            </div>
+            <div class="watermark-time">
+              <strong id="overlayTime">--:--:--</strong>
+              <span id="overlayDate">--</span>
+            </div>
+          </div>
+        </div>
+        <div class="camera-actions">
+          <button class="button button-outline" id="startCameraButton" type="button">Aktifkan kamera</button>
+          <button class="button button-outline" id="switchCameraButton" type="button" aria-label="Ganti kamera depan atau belakang" title="Ganti kamera depan atau belakang" hidden>Ganti kamera</button>
+          <button class="button button-outline" id="mirrorCameraButton" type="button" aria-label="Aktifkan mirror kamera depan" aria-pressed="false" hidden>Mirror: Mati</button>
+          <button class="button button-primary" id="captureButton" type="button" disabled>Ambil foto</button>
+          <button class="button button-outline" id="retakeButton" type="button" hidden>Foto ulang</button>
+        </div>
+        <p class="message" id="cameraMessage" role="status">Kamera dan lokasi memerlukan izin perangkat.</p>
+      </section>
 
-body {
-  min-height: 100vh;
-  margin: 0;
-  background: radial-gradient(800px 380px at 50% -150px, rgba(86, 168, 255, .2), transparent 70%), var(--bg);
-  color: var(--ink);
-  font: 14px/1.5 "Manrope", system-ui, sans-serif;
-}
+      <section class="card details-card" aria-label="Data waktu dan lokasi">
+        <div class="detail-row">
+          <div class="detail-symbol">◷</div>
+          <div class="detail-main">
+            <span class="detail-label">WAKTU SAAT INI</span>
+            <strong class="clock" id="liveClock">--:--:--</strong>
+            <span class="detail-sub" id="liveDate">Memuat tanggal...</span>
+          </div>
+          <span class="timezone" id="timezoneText">UTC</span>
+        </div>
+        <div class="divider"></div>
+        <div class="detail-row compass-row">
+          <div class="detail-symbol compass-symbol">⌖</div>
+          <div class="detail-main">
+            <span class="detail-label">ARAH KOMPAS</span>
+            <strong class="compass-reading"><span id="headingValue">---</span><small>°</small> <span class="direction" id="headingDirection">Menunggu sensor</span></strong>
+            <span class="detail-sub" id="compassMessage">Sensor kompas perangkat</span>
+          </div>
+          <div class="compass-dial" id="compassDial" aria-label="Kompas mengarah ke utara">
+            <span>N</span><i></i>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="detail-row location-row">
+          <div class="detail-symbol">⌖</div>
+          <div class="detail-main">
+            <span class="detail-label">LOKASI GPS</span>
+            <strong class="location-name" id="locationName">Menunggu lokasi GPS</strong>
+            <span class="detail-sub coordinates" id="coordinatesText">Koordinat GPS belum tersedia</span>
+            <span class="detail-sub" id="locationMessage">Akurasi GPS akan muncul di sini</span>
+            <a class="osm-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Nama tempat © OpenStreetMap</a>
+          </div>
+          <button class="copy-button" id="copyCoordinates" type="button" disabled>Salin</button>
+        </div>
+        <div class="map-frame">
+          <div class="map-placeholder" id="mapPlaceholder">Peta Google akan muncul setelah konfigurasi API.</div>
+          <div id="googleMap" aria-label="Peta lokasi saat ini"></div>
+          <iframe id="osmMap" title="Peta lokasi OpenStreetMap" loading="lazy" referrerpolicy="no-referrer" hidden></iframe>
+        </div>
+        <p class="map-message" id="mapMessage" role="status" hidden></p>
+      </section>
 
-button { font: inherit; }
-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+      <section class="card drive-card" aria-label="Simpan ke Google Drive">
+        <div class="drive-title">
+          <span class="drive-symbol" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="m8.2 3.8 4.1-.1 7 12.1-2.1 3.6H4.4l-2.1-3.6L8.2 3.8Z"/><path d="M2.3 15.8h14.9M8.2 3.8l7 12.1"/></svg>
+          </span>
+          <div><strong>Google Drive</strong><span id="driveFolderText">Pilih folder untuk menyimpan foto.</span></div>
+        </div>
+        <label class="file-name-label" for="residentName">NAMA DAN KAMAR (OPSIONAL)</label>
+        <div class="resident-picker" id="residentPicker">
+          <div class="resident-fields">
+            <div>
+              <label class="resident-field-label" for="residentName">NAMA</label>
+              <div class="file-name-field">
+                <input id="residentName" type="text" maxlength="60" autocomplete="off" aria-autocomplete="list" aria-controls="residentSuggestions" aria-expanded="false" />
+              </div>
+            </div>
+            <div>
+              <label class="resident-field-label" for="residentRoom">NOMOR KAMAR</label>
+              <div class="file-name-field">
+                <input id="residentRoom" type="text" maxlength="20" autocomplete="off" aria-autocomplete="list" aria-controls="residentSuggestions" aria-expanded="false" placeholder="Contoh: CB-201" />
+              </div>
+            </div>
+          </div>
+          <div class="resident-suggestions" id="residentSuggestions" role="listbox" aria-label="Saran nama dan kamar" hidden></div>
+          <p class="resident-data-message" id="residentDataMessage" role="status">Memuat daftar penghuni...</p>
+        </div>
+        <details class="resident-checklist">
+          <summary class="resident-checklist-summary">
+            <span>CHECKLIST FOTO</span>
+            <span class="resident-checklist-count" id="residentChecklistCount" aria-live="polite">Memuat daftar...</span>
+          </summary>
+          <div class="resident-checklist-content">
+            <div class="resident-checklist-actions">
+              <button class="button button-outline" id="syncChecklistButton" type="button">Sinkron Google</button>
+              <button class="button button-outline" id="exportChecklistButton" type="button">Ekspor</button>
+              <button class="button button-outline" id="importChecklistButton" type="button">Impor</button>
+              <input id="importChecklistFile" type="file" accept=".json,application/json" hidden />
+            </div>
+            <div class="file-name-field">
+              <input id="residentChecklistSearch" type="search" autocomplete="off" aria-label="Cari nama atau kamar untuk checklist" placeholder="Cari nama atau kamar" />
+            </div>
+            <div class="resident-checklist-list" id="residentChecklist" role="group" aria-label="Status foto penghuni"></div>
+            <p class="resident-checklist-status" id="residentChecklistStatus" role="status">Checklist akan dimuat bersama daftar nama.</p>
+          </div>
+        </details>
+        <label class="file-name-label" for="photoName">NAMA FOTO</label>
+        <div class="file-name-field">
+          <input id="photoName" type="text" maxlength="100" autocomplete="off" spellcheck="false" />
+          <span>.jpg</span>
+        </div>
+        <p class="file-name-hint">Nama file memakai angka kamar saja; spasi nama tetap dipertahankan. Setelah upload berhasil, kolom nama dan kamar dikosongkan.</p>
+        <button class="button button-outline drive-folder-button" id="chooseFolderButton" type="button">Pilih folder Drive</button>
+        <button class="button button-primary upload-button" id="uploadButton" type="button" disabled>Upload foto</button>
+        <button class="button button-outline logout-button" id="logoutDriveButton" type="button" hidden>Keluar dari Google Drive</button>
+        <a class="drive-permissions-link" id="drivePermissionsLink" href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" hidden>Cabut akses aplikasi di Akun Google</a>
+        <p class="message" id="driveMessage" role="status"></p>
+      </section>
 
-.wrap { width: min(560px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 42px; }
-.top { margin-bottom: 20px; text-align: center; }
-.logo-mark { display: grid; width: 66px; height: 66px; place-items: center; margin: 0 auto 12px; border: 1px solid var(--accent-dark); border-radius: 18px; background: #102644; box-shadow: 0 0 22px rgba(86, 168, 255, .22); color: var(--accent); }
-.logo-mark svg { width: 35px; fill: none; stroke: currentColor; stroke-width: 1.5; }
-h1 { margin: 0; color: var(--accent); font-size: clamp(20px, 5vw, 25px); font-weight: 800; letter-spacing: .06em; }
-.top p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+      <p class="footnote">Waktu, arah, dan lokasi akan tertanam langsung pada foto.</p>
+    </main>
 
-.card { margin-top: 13px; padding: 16px; border: 1px solid var(--line); border-radius: 15px; background: var(--card); }
-.camera-heading { display: flex; justify-content: space-between; align-items: center; margin: 0 1px 11px; }
-.camera-heading > strong { color: var(--accent); font-size: 10px; letter-spacing: .13em; }
-.live-status { display: flex; align-items: center; gap: 7px; color: var(--muted); font: 9px var(--mono); letter-spacing: .07em; }
-.live-status i { width: 6px; height: 6px; border-radius: 50%; background: #60736c; }
-.live-status i.active { background: var(--accent); box-shadow: 0 0 8px rgba(86, 168, 255, .6); }
-.viewfinder { position: relative; overflow: hidden; aspect-ratio: 4 / 3; border: 1px solid #294366; border-radius: 10px; background: #081424; }
-#cameraVideo,#photoPreview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: none; }
-#cameraVideo.front-camera-corrected { transform: scaleX(-1); }
-#cameraVideo[hidden],#photoPreview[hidden] { display: none; }
-.camera-placeholder { position: absolute; z-index: 1; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: radial-gradient(ellipse at center, #142b4b, #081424 72%); color: var(--muted); }
-.camera-placeholder[hidden] { display: none; }
-.camera-placeholder svg { width: 35px; margin-bottom: 6px; fill: none; stroke: var(--accent); stroke-width: 1.5; }
-.camera-placeholder strong { color: var(--ink); font-size: 12px; }
-.camera-placeholder span { font-size: 10px; }
-.viewfinder-time { position: absolute; z-index: 3; top: 10px; right: 10px; padding: 5px 8px; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; background: rgba(0,0,0,.45); color: white; font: 10px var(--mono); }
-.watermark { position: absolute; z-index: 3; right: 0; bottom: 0; left: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding: 30px 11px 9px; background: linear-gradient(transparent, rgba(0,0,0,.8)); color: white; }
-.watermark-location,.watermark-time { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.watermark-location { align-items: flex-start; }
-.watermark-time { align-items: flex-end; text-align: right; }
-.watermark-location > span { color: #8dffce; font: 700 8px var(--mono); letter-spacing: .06em; }
-.watermark strong { font-size: 11px; line-height: 1.3; }
-.watermark-location strong { display: -webkit-box; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; font: 10px/1.3 var(--mono); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.watermark-location small { color: rgba(255,255,255,.8); font: 9px var(--mono); }
-.watermark-time strong { font: 600 12px var(--mono); }
-.watermark-time span { color: rgba(255,255,255,.84); font-size: 9px; text-transform: capitalize; }
-.viewfinder.photo-taken .watermark,.viewfinder.photo-taken .viewfinder-time { display: none; }
-.camera-actions { display: flex; gap: 8px; margin-top: 11px; }
-.button { min-height: 42px; padding: 0 13px; border: 1px solid var(--accent); border-radius: 9px; font-size: 11px; font-weight: 800; letter-spacing: .035em; cursor: pointer; }
-.button-primary { background: var(--accent-dark); color: #071426; }
-.button-primary:hover:not(:disabled) { background: var(--accent); }
-.button-outline { background: transparent; color: var(--ink); border-color: #304c70; }
-.button-outline:hover:not(:disabled) { border-color: var(--accent); }
-.button:disabled { opacity: .43; cursor: not-allowed; }
-.camera-actions .button { flex: 1; }
-.camera-actions .button[hidden] { display: none; }
-.camera-actions #switchCameraButton,.camera-actions #mirrorCameraButton { flex: 0 0 auto; }
-.camera-actions #mirrorCameraButton { padding: 0 9px; font-size: 10px; }
-.message { min-height: 16px; margin: 8px 1px 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
-
-.details-card { padding: 6px 16px; }
-.detail-row { min-height: 76px; display: flex; align-items: center; gap: 12px; }
-.detail-symbol { width: 32px; height: 32px; flex: 0 0 auto; display: grid; place-items: center; border: 1px solid #2c496d; border-radius: 9px; color: var(--accent); font-size: 19px; }
-.detail-main { min-width: 0; display: flex; flex: 1; flex-direction: column; gap: 2px; }
-.detail-label { color: var(--accent); font-size: 9px; font-weight: 800; letter-spacing: .11em; }
-.clock { margin-top: 1px; font: 500 25px/1.2 var(--mono); letter-spacing: -.07em; }
-.detail-sub { overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-.timezone { align-self: flex-start; margin-top: 20px; color: var(--muted); font: 9px var(--mono); }
-.divider { height: 1px; background: #1c3455; }
-.compass-reading { display: flex; align-items: baseline; gap: 1px; font: 500 21px var(--mono); }
-.compass-reading small { font-size: 13px; }
-.direction { margin-left: 6px; color: var(--ink); font: 600 11px "Manrope", sans-serif; }
-.compass-dial { position: relative; width: 42px; height: 42px; flex: 0 0 auto; display: grid; place-items: start center; padding-top: 3px; border: 1px solid #365274; border-radius: 50%; color: var(--accent); font: 8px var(--mono); }
-.compass-dial::before { content: ""; position: absolute; top: 8px; bottom: 8px; left: 20px; width: 1px; background: #2a4261; }
-.compass-dial i { position: absolute; top: 9px; left: 19px; width: 3px; height: 13px; border-radius: 3px; background: linear-gradient(var(--accent) 50%, #62748b 50%); transform-origin: 50% 12px; transition: transform .18s; }
-.coordinates { overflow: hidden; font: 11px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
-.location-name { color: var(--ink); font-size: 11px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
-.location-row { min-height: 76px; padding: 10px 0; align-items: flex-start; }
-.location-row .detail-symbol,.location-row .copy-button { margin-top: 5px; }
-.osm-attribution { color: var(--subtle); font-size: 8px; text-decoration: none; }
-.osm-attribution:hover { color: var(--muted); text-decoration: underline; }
-.copy-button { padding: 6px 0 6px 8px; border: 0; background: transparent; color: var(--accent); font-size: 10px; cursor: pointer; }
-.copy-button:disabled { color: var(--subtle); cursor: not-allowed; }
-.map-frame { position: relative; height: 138px; overflow: hidden; margin: 2px 0 10px 44px; border: 1px solid #2b4567; border-radius: 9px; background: #122541; }
-#googleMap,#osmMap { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-#googleMap[hidden],#osmMap[hidden] { display: none; }
-.map-message { margin: 4px 0 0 44px; color: var(--muted); font-size: 9px; }
-.map-message[hidden] { display: none; }
-.map-placeholder { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; padding: 12px; background-color: #122541; background-image: linear-gradient(30deg, transparent 47%, #294465 48%, #294465 49%, transparent 50%), linear-gradient(120deg, transparent 47%, #263f60 48%, #263f60 49%, transparent 50%), linear-gradient(#1b3455 1px, transparent 1px), linear-gradient(90deg, #1b3455 1px, transparent 1px); background-size: 115px 82px, 142px 90px, 32px 32px, 32px 32px; color: var(--muted); font-size: 10px; text-align: center; }
-.map-placeholder[hidden] { display: none; }
-
-.drive-card { padding: 15px; }
-.drive-title { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-.drive-symbol { width: 35px; height: 35px; flex: 0 0 auto; display: grid; place-items: center; border: 1px solid #2c496d; border-radius: 9px; color: var(--accent); }
-.drive-symbol svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 1.4; }
-.drive-title > div { min-width: 0; display: flex; flex-direction: column; }
-.drive-title strong { font-size: 12px; }
-.drive-title span:not(.drive-symbol) { color: var(--muted); font-size: 10px; }
-.file-name-label { display: block; margin: 0 0 5px 1px; color: var(--accent); font-size: 9px; font-weight: 800; letter-spacing: .11em; }
-.file-name-field { height: 42px; display: flex; align-items: center; overflow: hidden; border: 1px solid #304c70; border-radius: 9px; background: var(--input); }
-.file-name-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(86,168,255,.16); }
-.file-name-field input { width: 100%; min-width: 0; height: 100%; padding: 0 11px; border: 0; outline: 0; background: transparent; color: var(--ink); font: 11px var(--mono); }
-.file-name-field input:disabled { opacity: .6; }
-.file-name-field > span { padding-right: 11px; color: var(--muted); font: 10px var(--mono); }
-.resident-fields { display: grid; grid-template-columns: minmax(0, 1fr) 100px; gap: 8px; margin-top: 8px; }
-.resident-field-label { display: block; margin: 0 0 5px 1px; color: var(--muted); font-size: 9px; font-weight: 700; }
-.resident-suggestions { max-height: 190px; margin-top: 5px; overflow-y: auto; border: 1px solid #304c70; border-radius: 8px; background: var(--input); }
-.resident-suggestions[hidden] { display: none; }
-.resident-suggestion { display: block; width: 100%; padding: 9px 10px; border: 0; border-bottom: 1px solid #243b5a; background: transparent; color: var(--ink); font: 10px var(--mono); text-align: left; cursor: pointer; }
-.resident-suggestion:last-child { border-bottom: 0; }
-.resident-suggestion:hover,.resident-suggestion:focus { outline: 0; background: #1b3455; }
-.resident-data-message { margin: 5px 1px 0; color: var(--subtle); font-size: 9px; }
-.resident-checklist { margin-top: 12px; border: 1px solid #304c70; border-radius: 9px; background: var(--card); }
-.resident-checklist-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px; color: var(--accent); font-size: 9px; font-weight: 800; letter-spacing: .11em; cursor: pointer; list-style: none; }
-.resident-checklist-summary::-webkit-details-marker { display: none; }
-.resident-checklist-summary::after { content: "+"; color: var(--accent); font: 16px var(--mono); }
-.resident-checklist[open] > .resident-checklist-summary { border-bottom: 1px solid #304c70; }
-.resident-checklist[open] > .resident-checklist-summary::after { content: "−"; }
-.resident-checklist-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.resident-checklist-count { color: var(--muted); font: 9px var(--mono); font-weight: 400; letter-spacing: 0; }
-.resident-checklist-content { padding: 0 10px 10px; }
-.resident-checklist-list { max-height: 210px; margin-top: 6px; overflow-y: auto; border: 1px solid #304c70; border-radius: 8px; background: var(--input); }
-.resident-building-checklist { border: 1px solid #304c70; border-radius: 8px; margin-top: 6px; background: var(--input); }
-.resident-building-checklist summary { padding: 8px 9px; color: var(--accent); font-size: 10px; font-weight: 800; cursor: pointer; }
-.resident-building-checklist[open] summary { border-bottom: 1px solid #304c70; }
-.resident-floor-container { padding: 6px; }
-.resident-floor-checklist { border: 1px solid #243b5a; border-radius: 7px; margin-top: 5px; background: var(--input); }
-.resident-floor-checklist:first-child { margin-top: 0; }
-.resident-floor-checklist summary { padding: 7px 8px; color: var(--ink); font-size: 9px; font-weight: 700; cursor: pointer; }
-.resident-floor-checklist[open] summary { border-bottom: 1px solid #243b5a; }
-.resident-floor-container,.resident-room-container { padding: 6px; }
-.resident-room-checklist { border: 1px solid #304c70; border-radius: 7px; margin-top: 5px; background: #10203a; }
-.resident-room-checklist:first-child { margin-top: 0; }
-.resident-room-checklist summary { padding: 7px 8px; color: var(--accent); font-size: 9px; font-weight: 700; cursor: pointer; }
-.resident-room-checklist[open] summary { border-bottom: 1px solid #304c70; }
-.resident-bulk-button { display: block; width: calc(100% - 12px); margin: 6px; padding: 7px 8px; border: 1px solid #3a6494; border-radius: 7px; background: #17365c; color: var(--accent); font-size: 9px; font-weight: 800; cursor: pointer; }
-.resident-bulk-button:hover { border-color: var(--accent); background: #1b416d; }
-.resident-room-bulk { width: calc(100% - 12px); }
-.resident-checklist-item { display: flex; min-height: 36px; align-items: center; gap: 9px; padding: 6px 9px; border-bottom: 1px solid #243b5a; color: var(--ink); font-size: 10px; cursor: pointer; }
-.resident-checklist-item:last-child { border-bottom: 0; }
-.resident-checklist-item input { width: 15px; height: 15px; flex: 0 0 auto; margin: 0; accent-color: var(--accent); }
-.resident-checklist-empty,.resident-checklist-status { margin: 6px 1px 0; color: var(--subtle); font-size: 9px; }
-.resident-checklist-empty { padding: 9px; }
-.file-name-hint { margin: 5px 1px 8px; color: var(--subtle); font-size: 9px; }
-.drive-card > .button { width: 100%; margin-top: 7px; }
-.drive-card > .button[hidden],.drive-permissions-link[hidden] { display: none; }
-.logout-button { color: #ffb6ae; border-color: #70463f; }
-.logout-button:hover:not(:disabled) { border-color: #ff887b; }
-.drive-permissions-link { display: block; margin-top: 9px; color: var(--muted); font-size: 10px; text-align: center; }
-.drive-card .message { margin-bottom: 0; }
-.footnote { margin: 14px 0 0; color: var(--subtle); font-size: 9px; text-align: center; }
-.toast { position: fixed; z-index: 10; bottom: 20px; left: 50%; max-width: calc(100% - 32px); padding: 10px 14px; border: 1px solid var(--accent); border-radius: 9px; background: #102644; color: white; font-size: 11px; opacity: 0; pointer-events: none; transform: translate(-50%, 10px); transition: .2s; }
-.toast.show { opacity: 1; transform: translate(-50%, 0); }
-
-@media (min-width: 700px) {
-  .wrap { padding-top: 38px; }
-  .viewfinder { max-height: 390px; }
-  .details-card,.drive-card,.camera-card { box-shadow: 0 12px 35px rgba(0,0,0,.12); }
-}
-
-@media (max-width: 420px) {
-  .watermark { padding: 25px 8px 8px; }
-  .watermark-location strong { font-size: 9px; }
-  .watermark-time strong { font-size: 10px; }
-  .watermark-time span { font-size: 8px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,*::before,*::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
-}
+    <canvas id="captureCanvas" hidden></canvas>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
