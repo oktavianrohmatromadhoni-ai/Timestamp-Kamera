@@ -113,6 +113,14 @@ h1 { margin: 0; color: var(--accent); font-size: clamp(20px, 5vw, 25px); font-we
 .file-name-field input { width: 100%; min-width: 0; height: 100%; padding: 0 11px; border: 0; outline: 0; background: transparent; color: var(--ink); font: 11px var(--mono); }
 .file-name-field input:disabled { opacity: .6; }
 .file-name-field > span { padding-right: 11px; color: var(--muted); font: 10px var(--mono); }
+.resident-fields { display: grid; grid-template-columns: minmax(0, 1fr) 100px; gap: 8px; margin-top: 8px; }
+.resident-field-label { display: block; margin: 0 0 5px 1px; color: var(--muted); font-size: 9px; font-weight: 700; }
+.resident-suggestions { max-height: 190px; margin-top: 5px; overflow-y: auto; border: 1px solid #2a4a44; border-radius: 8px; background: var(--input); }
+.resident-suggestions[hidden] { display: none; }
+.resident-suggestion { display: block; width: 100%; padding: 9px 10px; border: 0; border-bottom: 1px solid #203a35; background: transparent; color: var(--ink); font: 10px var(--mono); text-align: left; cursor: pointer; }
+.resident-suggestion:last-child { border-bottom: 0; }
+.resident-suggestion:hover,.resident-suggestion:focus { outline: 0; background: #19332c; }
+.resident-data-message { margin: 5px 1px 0; color: var(--subtle); font-size: 9px; }
 .file-name-hint { margin: 5px 1px 8px; color: var(--subtle); font-size: 9px; }
 .drive-card > .button { width: 100%; margin-top: 7px; }
 .drive-card > .button[hidden],.drive-permissions-link[hidden] { display: none; }
